@@ -54,6 +54,7 @@ interface Actions {
   upgradePlanetSurface: () => void
   planetCameraKey: (key: string) => boolean
   togglePlayback: () => void
+  toggleTouchPan: (enabled: boolean) => void
   escapeExplorer: () => boolean
   navigate: (view: LabView) => void
   enterSystem: (id: string) => void
@@ -238,7 +239,8 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
           <div class="view-footer">
             <div class="view-actions">
               <div class="view-help view-help-mouse">${icon('mouse', 14)} <span>Вращение</span><b>·</b><span>Колесо — масштаб</span><b>·</b><span>Правая кнопка — панорама</span></div>
-              <div class="view-help view-help-touch"><span>Вращение</span><b>·</b><span>Сведение пальцев — масштаб</span></div>
+              <div class="view-help view-help-touch"><span>Вращение</span><b>·</b><span>Два пальца — перемещение и масштаб</span></div>
+              <button type="button" class="planet-action pan-toggle" id="pan-toggle" aria-pressed="false">Перемещать камеру</button>
               <button type="button" class="planet-action simulation-toggle" id="simulation-toggle" aria-pressed="false" aria-label="Остановить движение тел">${icon('pause', 15)} Пауза</button>
               <button type="button" class="inspect-link" id="inspect-open" aria-controls="inspector" aria-expanded="false">${icon('info', 14)}<span id="inspect-label"></span></button>
             </div>
@@ -362,6 +364,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
   const focus = node<HTMLButtonElement>('focus')
   const overview = node<HTMLButtonElement>('overview')
   const playback = node<HTMLButtonElement>('simulation-toggle')
+  const panToggle = node<HTMLButtonElement>('pan-toggle')
   const explore = node<HTMLButtonElement>('explore-planet')
   const exploreLabel = node('explore-planet-label')
   const planetToolbar = node('planet-toolbar')
@@ -584,6 +587,12 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
   }, { signal })
   overview.addEventListener('click', actions.overview, { signal })
   playback.addEventListener('click', actions.togglePlayback, { signal })
+  panToggle.addEventListener('click', () => {
+    const enabled = panToggle.getAttribute('aria-pressed') !== 'true'
+    panToggle.setAttribute('aria-pressed', String(enabled))
+    panToggle.textContent = enabled ? 'Вращать камеру' : 'Перемещать камеру'
+    actions.toggleTouchPan(enabled)
+  }, { signal })
   explore.addEventListener('click', () => actions.explore(selectedId), { signal })
   node('object-reference').addEventListener('click', () => actions.openReference(selectedId), { signal })
   node('reference-back').addEventListener('click', actions.closeReference, { signal })

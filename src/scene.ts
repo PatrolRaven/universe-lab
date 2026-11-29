@@ -25,6 +25,7 @@ export interface CameraState {
 
 const TRAIL_LENGTH = 256
 const MIN_CAMERA_DISTANCE = 0.4
+const MOBILE_PAN = matchMedia('(max-width: 850px), (hover: none)')
 const solarRadius: Readonly<Record<string, number>> = {
   sun: 0.74, mercury: 0.18, venus: 0.30, earth: 0.40, mars: 0.25,
   jupiter: 0.76, saturn: 0.54, uranus: 0.40, neptune: 0.38,
@@ -118,6 +119,7 @@ export class SpaceScene {
   private renderedTime = -Infinity
   private sampleTime = -Infinity
   private layers: Layers = { orbits: true, trails: true, labels: true, effects: true }
+  private touchPan = false
 
   constructor(
     private readonly viewport: HTMLElement,
@@ -142,6 +144,12 @@ export class SpaceScene {
     this.controls = new OrbitControls(this.camera, canvas)
     this.controls.enableDamping = true
     this.controls.dampingFactor = 0.12
+    this.controls.touches.ONE = THREE.TOUCH.ROTATE
+    this.controls.touches.TWO = THREE.TOUCH.DOLLY_PAN
+    this.controls.screenSpacePanning = MOBILE_PAN.matches
+    MOBILE_PAN.addEventListener('change', event => {
+      this.controls.screenSpacePanning = event.matches
+    }, { signal: this.lifecycle.signal })
     this.controls.minDistance = MIN_CAMERA_DISTANCE
     this.controls.maxDistance = 48
     this.controls.zoomSpeed = 0.8
@@ -319,8 +327,9 @@ export class SpaceScene {
     this.sampleTime = -Infinity
     this.frame = scenario.frame
     this.camera.near = Math.min(0.025, this.frame * 0.008)
+    this.camera.far = Math.max(245, this.frame * 40)
     this.camera.updateProjectionMatrix()
-    this.controls.maxDistance = scenario.stepSize === undefined ? 48 : this.frame * 8
+    this.controls.maxDistance = Math.max(scenario.stepSize === undefined ? 48 : this.frame * 8, this.frame * 5)
     this.direction.set(0, scenario.id === 'solar' ? 0.58 : 0.72, scenario.id === 'solar' ? 0.81 : 0.69).normalize()
     this.loadSurfaceMaps()
     this.updatePositions(simulation)
@@ -594,7 +603,8 @@ export class SpaceScene {
   }
 
   private overviewDistance() {
-    return this.frame * 2.04 / Math.min(1, this.camera.aspect / 1.08)
+    const fitDistance = this.frame / Math.sin(THREE.MathUtils.degToRad(this.camera.fov / 2))
+    return Math.max(fitDistance, this.frame * 2.04) / Math.min(1, this.camera.aspect)
   }
 
   resize() {
@@ -615,7 +625,9 @@ export class SpaceScene {
     }
     this.sky.stars.material.uniforms.pixelRatio.value = ratio
     this.camera.aspect = this.width / this.height
+    this.camera.far = Math.max(245, this.frame * 40)
     this.camera.updateProjectionMatrix()
+    this.controls.screenSpacePanning = MOBILE_PAN.matches
     if (this.planetSession?.state === 'exploring') {
       const aspect = Math.min(1, this.camera.aspect)
       this.controls.maxDistance = Math.max(1.75, this.planetSession.planet.radius * 3.5 / aspect)
@@ -695,6 +707,12 @@ export class SpaceScene {
     this.controls.enabled = !active
     this.galaxy.setActive(active)
     this.resize()
+  }
+
+  setTouchPan(enabled: boolean) {
+    this.touchPan = enabled
+    this.controls.touches.ONE = enabled ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE
+    this.dirty = true
   }
 
   galaxyOverview() { this.galaxy.overview() }

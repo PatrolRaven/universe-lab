@@ -72,6 +72,7 @@ const ui = createUI(document.querySelector('#app')!, localScenarios, entries, {
   togglePlayback: () => {
     setPaused(!paused)
   },
+  toggleTouchPan: enabled => scene?.setTouchPan(enabled),
   navigate,
   openCatalogEntry,
   openReference: id => {

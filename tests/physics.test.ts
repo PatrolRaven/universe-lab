@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { G, Simulation, STEP, SOFTENING, type BodyInput, type Vector } from '../src/physics'
 import { scenarios, type Scenario } from '../src/data'
 import { SimulationClock } from '../src/clock'
@@ -315,7 +315,7 @@ describe('preset systems', () => {
 })
 
 describe('Физика новых орбитальных моделей', () => {
-  const models = [...satelliteScenarios, ...atlasScenarios.filter(model => model.trailInterval !== undefined)]
+const models = [...satelliteScenarios, ...atlasScenarios.filter(model => model.trailInterval !== undefined)]
   const create = (model: Scenario, objects = model.objects) =>
     new Simulation(objects, model.stepSize, undefined, model.softening)
 
@@ -390,5 +390,28 @@ describe('Физика новых орбитальных моделей', () => 
       expect(actual.elapsed).toBe(baseline.elapsed)
       expect(actual.bodies).toEqual(baseline.bodies)
     }
+  })
+})
+
+describe('Полный аудит систем', () => {
+  const systems = [...scenarios, ...satelliteScenarios, ...atlasScenarios]
+  const angularMomentum = (bodies: Simulation['bodies']): Vector => bodies.reduce((total, { mass, position: [x, y, z], velocity: [vx, vy, vz] }) => [
+    total[0] + mass * (y * vz - z * vy),
+    total[1] + mass * (z * vx - x * vz),
+    total[2] + mass * (x * vy - y * vx),
+  ], [0, 0, 0] as Vector)
+  it.each(systems)('проходит один внешний орбитальный период без потери устойчивости: $name', model => {
+    const simulation = new Simulation(model.objects, model.stepSize, undefined, model.softening)
+    const initialEnergy = energy(simulation)
+    const initialCenter = centerOfMass(simulation.bodies)
+    const initialAngular = angularMomentum(simulation.bodies)
+    const initialAngularMagnitude = Math.hypot(...initialAngular)
+    const duration = Math.max(...model.objects.map(body => body.period))
+    while (simulation.elapsed < duration) simulation.step()
+    expect(simulation.bodies.every(body => [...body.position, ...body.velocity].every(Number.isFinite))).toBe(true)
+    expect(Math.max(...simulation.bodies.map(body => Math.hypot(...body.position)))).toBeLessThan(model.frame * 2)
+    expect(Math.abs(energy(simulation) / initialEnergy - 1)).toBeLessThan(0.1)
+    expect(distance(centerOfMass(simulation.bodies), initialCenter) / model.frame).toBeLessThan(1e-8)
+    expect(distance(angularMomentum(simulation.bodies), initialAngular) / initialAngularMagnitude).toBeLessThan(1e-5)
   })
 })

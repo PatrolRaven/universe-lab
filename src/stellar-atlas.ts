@@ -163,15 +163,7 @@ function planetarySystem(host: AtlasObject, solarMass: number, solarRadius: numb
     description: host.overview + ' ' + orbitNote,
     selection: companions[0].body.id, kind: 'stellar' as const,
   }
-  if (compact) return orbitalSystem(config, primary, companions)
-  return {
-    ...config,
-    objects: [
-      { ...primary, position: [0, 0, 0], velocity: [0, 0, 0], period: 0 },
-      ...companions.map(({ body, ...elements }, i) => orbitingBody(primary, body, elements, i * 2.39996)),
-    ],
-    frame: .078, timeScale: .035, softening: .000001, stepSize: 1 / 32768,
-  }
+  return orbitalSystem(config, primary, companions)
 }
 
 function siriusSystem(): Scenario {
