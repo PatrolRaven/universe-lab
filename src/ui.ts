@@ -598,6 +598,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
       if (libraryOpen && view !== 'library') library.remember()
       libraryOpen = view === 'library'
       referenceElement.hidden = true
+      nav.hidden = false
       root.dataset.view = view
       const galaxyOpen = view === 'galaxy'
       workspace.hidden = libraryOpen

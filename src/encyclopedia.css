@@ -1,6 +1,7 @@
 .encyclopedia {
   display: grid;
   grid-template-columns: clamp(226px, 18vw, 292px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   height: 100%;
   min-height: 0;
   background: #080b12;

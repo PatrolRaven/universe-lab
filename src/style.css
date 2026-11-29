@@ -274,9 +274,9 @@ svg { flex-shrink: 0; vertical-align: middle; }
   .camera-tools { top: 12px; right: 11px; }
   .view-footer { left: 11px; right: 12px; bottom: 12px; }
   .view-help-mouse { display: none; }
-  .scenario-list { grid-template-columns: repeat(3,minmax(0,1fr)); }
-  .scenario { grid-template-columns: 1fr; justify-items: start; min-height: 62px; }
-  .scenario-arrow, .scenario-copy small { display: none; }
+  .scenario-list { grid-template-columns: minmax(0,1fr); }
+  .scenario { grid-template-columns: 31px minmax(0,1fr) 12px; justify-items: stretch; min-height: 50px; }
+  .scenario-arrow, .scenario-copy small { display: block; }
   .display-row, .focus-button { min-height: 44px; }
   .body-selector { gap: 6px; padding-inline: 8px; }
   .body-choice { grid-template-columns: 29px max-content; min-height: 48px; gap: 6px; padding: 5px 9px; font-size: 11px; }
@@ -436,7 +436,21 @@ svg { flex-shrink: 0; vertical-align: middle; }
     border-radius: var(--r-card);
     animation-name: earth-sheet-in;
   }
-  .planet-panel-heading { margin-bottom: 8px; }
+  #app[data-planet-state="exploring"][data-planet-panel="open"] .planet-panel {
+    position: fixed;
+    inset: auto 8px max(8px, env(safe-area-inset-bottom));
+    max-height: min(68dvh, 560px);
+    overflow-y: auto;
+    box-shadow: 0 14px 32px #01040a99;
+  }
+  .planet-panel-heading {
+    position: sticky;
+    top: -12px;
+    z-index: 2;
+    margin: 0 -2px 8px;
+    padding: 4px 2px;
+    background: #0c1420;
+  }
   .planet-panel-heading h2 { font-size: 25px; }
   .planet-panel summary { min-height: 44px; }
 }
@@ -553,9 +567,13 @@ svg { flex-shrink: 0; vertical-align: middle; }
     max-height: calc(100% - 133px);
   }
   #app[data-planet-state="overview"] .inspector {
-    inset: auto 8px 8px;
+    position: fixed;
+    inset: auto 8px max(8px, env(safe-area-inset-bottom));
     width: auto;
-    max-height: 54%;
+    height: min(62dvh, 520px);
+    max-height: calc(100dvh - 80px);
+    overflow-y: auto;
+    z-index: 7;
   }
   .inspector-close { width: 44px; min-height: 44px; }
   .inspector .object-actions button { min-height: 44px; }
@@ -642,6 +660,7 @@ svg { flex-shrink: 0; vertical-align: middle; }
 }
 .galaxy-marker.atlas-marker > span::after { background: var(--atlas-color); width: 5px; height: 5px; }
 .atlas-marker strong { display: none; }
+.atlas-marker[data-kind="cluster"] strong { display: block; }
 .atlas-marker:is(:hover, :focus-visible, [aria-pressed="true"]) { z-index: 1; }
 .atlas-marker:is(:hover, :focus-visible, [aria-pressed="true"]) strong { display: block; }
 #atlas-nearby[aria-pressed="true"] { border-color: #75cfd9; color: #bcf5fa; }
@@ -714,12 +733,32 @@ svg { flex-shrink: 0; vertical-align: middle; }
   #app[data-planet-state="overview"][data-view="simulation"] .catalog { top: 164px; max-height: calc(100% - 176px); }
 }
 @media (max-width: 430px) {
-  .topbar { gap: 4px; padding-inline: 9px; }
+  .topbar { justify-content: space-between; gap: 4px; padding-inline: 6px; }
   .brand { gap: 3px; }
-  .brand-mark { width: 27px; }
-  .brand h1 { font-size: 18px; }
-  .main-nav { gap: 1px; }
-  .main-nav .planet-action { min-height: 44px; padding-inline: 5px; font-size: 12px; }
+  .brand-mark { width: 25px; }
+  .brand h1 { font-size: 17px; }
+  .main-nav { flex: 0 0 auto; gap: 0; margin-inline-start: 0; }
+  .main-nav .planet-action { min-height: 44px; padding-inline: 4px; font-size: 11px; }
+  .galaxy-tools {
+    inset: auto 10px 15px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .galaxy-tools button { min-width: 0; padding-inline: 6px; white-space: normal; }
+}
+
+@media (max-width: 850px) and (orientation: landscape) {
+  #app[data-planet-state="overview"][data-view="galaxy"] .workspace {
+    grid-template-rows: minmax(260px, calc(100dvh - 70px)) auto;
+  }
+  #app[data-planet-state="overview"][data-view="simulation"] .view-footer .view-help { display: none !important; }
+  #app[data-planet-state="overview"][data-view="simulation"] .viewport {
+    height: clamp(260px, calc(100dvh - 78px), 420px);
+  }
+  #app[data-planet-state="overview"] .inspector {
+    height: min(72dvh, 350px);
+    max-height: calc(100dvh - 72px);
+  }
 }
 
 
