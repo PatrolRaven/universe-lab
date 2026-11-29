@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "name": "Орбита & β",
+  "star": {
+    "name": "Звезда",
+    "mass": 1,
+    "radius": 695700
+  },
+  "planets": [
+    {
+      "name": "Мир",
+      "mass": 1,
+      "radius": 6371,
+      "axis": 1,
+      "eccentricity": 0,
+      "inclination": 0,
+      "meanAnomaly": 180,
+      "ascendingNode": 0,
+      "argumentOfPeriapsis": 0
+    }
+  ]
+}

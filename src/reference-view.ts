@@ -1,3 +1,4 @@
+import { prepareCatalogueEntry } from './catalogue-i18n'
 import type { CatalogEntry } from './library'
 import { objectMedia } from './object-media'
 
@@ -10,6 +11,7 @@ function sourceLink(label: string, url: string) {
 }
 
 export function objectFigure(entry: CatalogEntry) {
+  prepareCatalogueEntry(entry)
   const media = objectMedia(entry.id)
   if (!media) return ''
   return `<figure class="object-figure">
@@ -47,15 +49,14 @@ export function articleContent(entry: CatalogEntry, { actions = false, titleId }
         <p class="encyclopedia-classification">${category === 'model' ? 'Учебная модель · ' : ''}${escape(classification)}</p>
         <h2${titleId ? ` id="${escape(titleId)}" tabindex="-1"` : ''}>${escape(name)}</h2>
         <p class="encyclopedia-english" lang="en">${escape(englishName)}</p>
-        <p class="article-language" lang="en">Article in Russian</p>
-        <p class="encyclopedia-overview" lang="ru">${escape(profile.overview)}</p>
+        <p class="encyclopedia-overview">${escape(profile.overview)}</p>
         ${actions && scene ? `<div class="encyclopedia-actions">
           ${scene.body.detail?.surfaceMap ? '<button type="button" class="focus-button" data-library-action="globe">Открыть глобус</button>' : ''}
           <button type="button" class="planet-action" data-library-action="show">Показать в системе</button>
         </div>` : ''}
       </div>
     </header>
-    <div class="encyclopedia-body" lang="ru">
+    <div class="encyclopedia-body">
       ${profile.properties.length ? `<section class="encyclopedia-section">
         <h3>Характеристики</h3>
         <dl class="encyclopedia-metrics">${profile.properties.map(([label, value]) =>

@@ -100,12 +100,20 @@ export class Simulation {
   }
 
   advanceSafely(years: number) {
+    return this.withFiniteState(check => this.advance(years, check))
+  }
+
+  stepSafely() {
+    return this.withFiniteState(check => { this.step(); check() })
+  }
+
+  private withFiniteState(run: (check: () => void) => void) {
     const checkpoint = this.bodies.map(({ position, velocity, acceleration }) => ({
       position: [...position] as Vector, velocity: [...velocity] as Vector, acceleration: [...acceleration] as Vector,
     }))
     const { ticks, accumulator, closestSquared } = this
     try {
-      this.advance(years, () => {
+      run(() => {
         if (!this.isRenderable()) throw new RangeError('Non-finite simulation state')
       })
       return true

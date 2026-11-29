@@ -36,9 +36,16 @@ export function numberFormat(options: Intl.NumberFormatOptions = {}) {
 // Legacy markup and the model validator already supply Russian captions.
 // Resolve captions at those presentation boundaries so files and models keep their original strings.
 const captions = new Map<string, MessageKey>(Object.entries(messages).map(([key, [ru]]) => [ru, key as MessageKey]))
-const catalogueNames = new Map<string, string>()
+const catalogueCaptions = new Map<string, string>()
+export function registerCatalogueCaption(source: string, english: string) {
+  if (source !== english) catalogueCaptions.set(source, english)
+}
+export function englishCaption(source: string) {
+  const key = captions.get(source)
+  return key ? messages[key][1] : catalogueCaptions.get(source) ?? source
+}
 export function registerCatalogueNames(entries: readonly { name: string; englishName: string }[]) {
-  for (const entry of entries) catalogueNames.set(entry.name, entry.englishName.split(' · ')[0])
+  for (const entry of entries) registerCatalogueCaption(entry.name, entry.englishName.split(' · ')[0])
 }
 export function translate(source: string): string {
   if (locale === 'ru') return source
@@ -47,7 +54,7 @@ export function translate(source: string): string {
   if (source === messages.unstable[0] + ' ' + messages.adjustModel[0]) return t('unstable') + ' ' + t('adjustModel')
   const range = /^Введите число от (\S+) до (\S+)\.$/.exec(source)
   if (range) return t('rangeError', { min: range[1], max: range[2] })
-  return catalogueNames.get(source) ?? source
+  return englishCaption(source)
 }
 
 // Bind only UI-owned text. Detached views may be collected, and changing the language
@@ -75,16 +82,16 @@ export function bindMarkup(root: Element) {
     if (node instanceof Text) {
       const raw = node.data
       const source = raw.trim()
-      if (captions.has(source) || catalogueNames.has(source)) {
+      if (captions.has(source) || catalogueCaptions.has(source)) {
         const leading = raw.slice(0, raw.indexOf(source))
         const trailing = raw.slice(leading.length + source.length)
         const target = node
         bind(target, 'text', () => { target.data = leading + translate(source) + trailing })
       }
     } else if (node instanceof Element) {
-      for (const name of ['aria-label', 'title', 'placeholder']) {
+      for (const name of ['aria-label', 'title', 'placeholder', 'alt']) {
         const source = node.getAttribute(name)
-        if (source && captions.has(source)) bindAttribute(node, name, source)
+        if (source && (captions.has(source) || catalogueCaptions.has(source))) bindAttribute(node, name, source)
       }
     }
   }

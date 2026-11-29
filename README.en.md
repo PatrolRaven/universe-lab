@@ -2,7 +2,7 @@
 
 [Русский](README.md) · [English](README.en.md)
 
-Universe Lab is an interactive space encyclopedia with lessons in English and Russian. It brings together an orbital simulation, a catalog of celestial bodies, and 3D planet exploration.
+Universe Lab is an interactive space encyclopedia in English and Russian. It brings together an orbital simulation, a catalog of celestial bodies, hands-on lessons and 3D planet exploration.
 
 [Open Universe Lab](https://patrolraven.github.io/universe-lab/)
 
@@ -54,10 +54,16 @@ npm ci
 npm run dev
 ```
 
-Run checks with `npm test` and `npm run build`. The production build is written to `dist/`. GitHub Actions checks changes to the `main` branch and publishes them to GitHub Pages.
+Run `npm test` and `npm run build`, then install Chromium with `npx playwright install chromium` and run `npm run test:e2e`. The production build is written to `dist/`. GitHub Actions checks pushes and pull requests targeting `main`. A GitHub Pages deployment is triggered manually after approval and passes the same checks at the commit being deployed.
 
 ## Technologies
 
 TypeScript, Three.js, WebGL 2, Vite, and Vitest. The physics engine calculates pairwise gravity with the Velocity Verlet method. The simulation runs automatically. The system's reduced-motion setting pauses simulation time and disables travel animations.
 
-Add new interface elements and educational materials in Russian. Keep scientific notation in its standard form.
+The simulation offers playback at 0.25×, 1×, 2×, and 4×. Single step advances by one physics tick while paused. Reset restores the initial state, default body and overview and keeps the playback speed and pause setting.
+
+Add interface and educational content in Russian and English. Keep scientific notation in its standard form.
+
+## License
+
+The original Universe Lab code is proprietary. Third-party dependencies, images and data retain their own terms and credits. [Code license notice](LICENSE)

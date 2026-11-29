@@ -16,7 +16,7 @@ export const atlasKinds = {
 
 export type AtlasKind = keyof typeof atlasKinds
 type Source = readonly [string, string]
-type Coordinates = readonly [ra: number, dec: number, distance: number]
+type Coordinates = readonly [raDeg: number, decDeg: number, distancePc: number]
 
 export interface AtlasObject {
   id: string
@@ -26,6 +26,7 @@ export interface AtlasObject {
   classification: string
   coordinates: Coordinates
   overview: string
+  englishOverview?: string
   sources: readonly Source[]
   properties?: readonly Source[]
   measurements?: PlanetMeasurements
@@ -41,7 +42,8 @@ const simbad = (name: string): Source => ['SIMBAD · CDS',
 export const orionImage: Source = ['NASA, ESA, M. Robberto и команда Hubble Treasury', 'https://science.nasa.gov/asset/hubble/orion-nebula/']
 export const trappistImage: Source = ['NASA, ESA, CSA, Joseph Olmsted (STScI)', 'https://science.nasa.gov/asset/webb/trappist-1-system-artists-concept/']
 const gravity: Source = ['GRAVITY Collaboration · A&A 625, L10', 'https://doi.org/10.1051/0004-6361/201935656']
-export const galacticCenterDistance = 8.178
+const centerCoordinates: Coordinates = [266.4168, -29.0078, 8178]
+export const galacticCenterDistance = centerCoordinates[2] / 1000
 export const nearbyRadius = 30
 
 export interface AtlasMapPoint {
@@ -53,7 +55,8 @@ export interface AtlasMapPoint {
   hostId?: string
 }
 
-// ICRS to Galactic, using the IAU Galactic axes expressed in ICRS.
+// Equatorial to Galactic (Hipparcos). Right-handed scene axes: −Galactic Y,
+// +Galactic Z (north), −Galactic X (anticentre). Local positions are in pc.
 export function localPosition([ra, dec, distance]: Coordinates): Vector {
   const a = ra * Math.PI / 180
   const d = dec * Math.PI / 180
@@ -61,7 +64,7 @@ export function localPosition([ra, dec, distance]: Coordinates): Vector {
   const y = Math.sin(a) * Math.cos(d) * distance
   const z = Math.sin(d) * distance
   return [
-    0.4941094279 * x - 0.4448296300 * y + 0.7469822445 * z,
+    -0.4941094279 * x + 0.4448296300 * y - 0.7469822445 * z,
     -0.8676661490 * x - 0.1980763734 * y + 0.4559837762 * z,
     0.0548755604 * x + 0.8734370902 * y + 0.4838350155 * z,
   ]
@@ -105,7 +108,7 @@ const records: AtlasObject[] = [
     overview: 'Плотная, почти сферическая группа старых звёзд, связанных притяжением. Она находится в звёздном гало Млечного Пути — обширной, разреженной области, окружающей плоский диск Галактики.',
     sources: [simbad('M 13'), ['NASA · Диск и гало Млечного Пути', 'https://science.nasa.gov/asset/hubble/globular-clusters-around-milky-way/'], ['Hubble · обзор M13', 'https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-13/']] },
   { id: 'sagittarius-a', name: 'Стрелец A*', englishName: 'Sagittarius A* · Sgr A*',
-    category: 'black-hole', classification: 'Сверхмассивная чёрная дыра', coordinates: [266.4168, -29.0078, 8178],
+    category: 'black-hole', classification: 'Сверхмассивная чёрная дыра', coordinates: centerCoordinates,
     overview: 'Сверхмассивная чёрная дыра в центре Млечного Пути. Положение центра выдают радиоволны от вещества рядом с ней, а по движению ближайших звёзд можно оценить её массу и расстояние до неё.',
     sources: [simbad('Sgr A*'), gravity, ['Изображение EHT · ESO', 'https://www.eso.org/public/images/eso2208-eht-mwa/']] },
   { id: 'cygnus-x1', name: 'Лебедь X-1', englishName: 'Cygnus X-1 · Cyg X-1',
@@ -147,6 +150,15 @@ function planetarySystem(host: AtlasObject, solarMass: number, solarRadius: numb
     records.push({
       id, name, englishName, measurements, category: 'exoplanet', classification: 'Подтверждённая экзопланета',
       hostId: host.id, systemId: host.id, coordinates: host.coordinates,
+      englishOverview: [
+        `An exoplanet in the ${host.englishName.split(' · ')[0]} system.`,
+        radialVelocity
+          ? 'Its gravity moves the star alternately towards and away from us. Measurements of that radial velocity revealed the planet.'
+          : 'It was discovered through transits, dips in starlight when the planet crosses the stellar disc.',
+        radialVelocity && earthRadius !== undefined ? 'It also transits the star, allowing its radius to be estimated.' : '',
+        minimumMass ? 'Without a precise orbital inclination, stellar motion gives a lower limit on the planet’s mass.' : '',
+        'The sky map uses the host star’s position. Orbital sizes (semi-major axes) and shapes (eccentricities) come from the cited sources. Initial positions and directions of closest approach are illustrative. The orbits share one plane, and the displayed body sizes and colours are illustrative.',
+      ].filter(Boolean).join(' '),
       overview: `Экзопланета, то есть планета у другой звезды, в системе «${host.name}». ${method}${radialVelocity && earthRadius !== undefined ? ' Она также проходит перед звездой, что позволило оценить её радиус.' : ''}${minimumMass ? ' Без точного наклона орбиты по движению звезды можно оценить нижнюю границу массы планеты.' : ''} На звёздной карте используется положение звезды. ${orbitNote}`,
       sources: [planetSource, ...host.sources.slice(1).filter(([, url]) => compact || url === measurements.mass.source)],
       properties: [
@@ -251,13 +263,18 @@ export const atlasScenarios = [
 ]
 
 export const atlasObjects: readonly AtlasObject[] = records
+// Use the observed direction of Sgr A*, which is slightly offset from l = b = 0.
+const centerLocalPc = localPosition(centerCoordinates)
+function galacticPosition([x, y, z]: Vector): Vector {
+  return [(x - centerLocalPc[0]) / 1000, (y - centerLocalPc[1]) / 1000, (z - centerLocalPc[2]) / 1000]
+}
+export const solarGalacticKpc = galacticPosition([0, 0, 0])
 export const atlasMap: readonly AtlasMapPoint[] = [
-  { id: 'solar', name: 'Солнечная система', local: [0, 0, 0], galactic: [0, 0, galacticCenterDistance] },
+  { id: 'solar', name: 'Солнечная система', local: [0, 0, 0], galactic: solarGalacticKpc },
   ...records.map(({ id, name, category, coordinates, hostId }): AtlasMapPoint => {
     const local = localPosition(coordinates)
-    const [x, y, z] = local
     return { id, name, category, local, hostId,
-      galactic: id === 'sagittarius-a' ? [0, 0, 0] : [x / 1000, y / 1000, galacticCenterDistance + z / 1000] }
+      galactic: galacticPosition(local) }
   }),
 ]
 
@@ -268,6 +285,7 @@ export function atlasCatalogEntries(): CatalogEntry[] {
     const [ra, dec, distance] = object.coordinates
     return {
       id: object.id, name: object.name, englishName: object.englishName, category: object.category, classification: object.classification,
+      englishOverview: object.englishOverview,
       scene: scenario && body ? { body, scenario } : undefined,
       profile: {
         overview: object.overview,

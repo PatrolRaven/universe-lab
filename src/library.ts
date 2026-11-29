@@ -20,6 +20,7 @@ export interface CatalogEntry {
   id: string
   name: string
   englishName: string
+  englishOverview?: string
   category: keyof typeof categoryNames
   classification: string
   profile: ExplorerProfile

@@ -28,6 +28,7 @@ interface ScenarioState {
   simulation: Simulation
   selectedId: string
   paused: boolean
+  speed: number
   camera?: CameraState
 }
 let libraryLaunch: { scenario: Scenario; state: ScenarioState } | undefined
@@ -37,6 +38,7 @@ let loaded = false
 let sceneFade: Animation | undefined
 let frame = 0
 let paused = false
+let playbackSpeed = 1
 
 const localScenarios = [...scenarios, ...satelliteScenarios]
 const entries = catalogEntries(localScenarios)
@@ -44,6 +46,26 @@ const availableScenarios = [...localScenarios, ...atlasScenarios]
 const ui = createUI(document.querySelector('#app')!, localScenarios, entries, {
   launchModel,
   hasSimulation: () => loaded,
+  playbackSpeed: value => {
+    playbackSpeed = value
+    clock.rebase(performance.now())
+  },
+  stepSimulation: () => {
+    if (!paused || !loaded || !scene) return
+    if (scenario.kind === 'custom') {
+      if (!simulation.stepSafely()) { stopUnstableModel(); return }
+    } else simulation.step()
+    sampleTrails()
+    updateReadings()
+  },
+  resetSimulation: () => {
+    if (!loaded || !scene) return
+    simulation = new Simulation(scenario.objects, scenario.stepSize, undefined, scenario.softening)
+    scene.load(scenario, simulation)
+    select(scenario.selection, false)
+    clock.rebase(performance.now())
+    ui.modelError('')
+  },
   exploreLesson: preset => {
     if (!scene) return
     lessonReturn = { scenario, state: captureScenario(), wasLoaded: loaded }
@@ -211,7 +233,7 @@ function setPaused(value: boolean) {
 }
 
 function captureScenario(): ScenarioState {
-  return { simulation, selectedId: scenario.objects[selected].id, paused, camera: loaded ? scene?.captureCamera() : undefined }
+  return { simulation, selectedId: scenario.objects[selected].id, paused, speed: playbackSpeed, camera: loaded ? scene?.captureCamera() : undefined }
 }
 
 function restoreScenario(state: ScenarioState) {
@@ -223,6 +245,8 @@ function restoreScenario(state: ScenarioState) {
 function load(next: Scenario, state?: ScenarioState) {
   if (loaded && !lessonReturn && scenario.kind !== 'custom') visited.set(scenario.id, captureScenario())
   scenario = next
+  playbackSpeed = state?.speed ?? 1
+  ui.setPlaybackSpeed(playbackSpeed)
   simulation = state?.simulation ?? new Simulation(next.objects, next.stepSize, undefined, next.softening)
   loaded = true
   ui.scenario(scenario)
@@ -254,7 +278,7 @@ function launchModel(model: CustomModel) {
   const initial = new Simulation(next.objects, next.stepSize, undefined, next.softening)
   scene.prepareOrbits(next, initial)
   navigate('simulation', 'scene')
-  load(next, { simulation: initial, selectedId: next.selection, paused: false })
+  load(next, { simulation: initial, selectedId: next.selection, paused: false, speed: 1 })
   ui.modelError('')
 }
 
@@ -295,16 +319,18 @@ function sampleTrails() {
 function advanceClock(now: number) {
   const years = clock.sample(now)
   if (years <= 0) return
-  const elapsed = years * (scenario.timeScale ?? 1)
+  const elapsed = years * (scenario.timeScale ?? 1) * playbackSpeed
   if (scenario.kind !== 'custom') {
     simulation.advance(elapsed, sampleTrails)
     return
   }
   if (simulation.advanceSafely(elapsed)) sampleTrails()
-  else {
-    setPaused(true)
-    ui.modelError(unstableMessage + ' Вернитесь в «Мои системы», чтобы изменить параметры.')
-  }
+  else stopUnstableModel()
+}
+
+function stopUnstableModel() {
+  setPaused(true)
+  ui.modelError(unstableMessage + ' Вернитесь в «Мои системы», чтобы изменить параметры.')
 }
 
 let previousFrame = performance.now()

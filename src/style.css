@@ -158,6 +158,8 @@ svg { flex-shrink: 0; vertical-align: middle; }
 
 .view-footer { position: absolute; left: 17px; right: min(318px, 43%); bottom: 16px; display: flex; justify-content: space-between; align-items: end; pointer-events: none; }
 .view-actions { display: grid; gap: 6px; justify-items: start; }
+.simulation-time { display: flex; flex-wrap: wrap; gap: 4px; pointer-events: auto; }
+.simulation-time select { color-scheme: dark; }
 .simulation-toggle { pointer-events: auto; }
 .pan-toggle { display: none; pointer-events: auto; }
 .simulation-toggle[aria-pressed="true"] { border-color: #61c9e2; color: #c0f6f7; background: #1a3645; }
@@ -788,6 +790,7 @@ svg { flex-shrink: 0; vertical-align: middle; }
   #app[data-planet-state="overview"][data-view="simulation"] .view-help { display: none; }
   #app[data-planet-state="overview"][data-view="simulation"] .view-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
   }
   #app[data-planet-state="overview"][data-view="simulation"] .view-header h2 {
@@ -808,8 +811,6 @@ svg { flex-shrink: 0; vertical-align: middle; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-.article-language { font-size: .82rem; color: var(--muted); }
-html[lang="ru"] .article-language, .inspector-language:has(+ [hidden]) { display: none; }
 .locale-choice { min-width: 38px; padding-inline: 6px; }
 @media (max-width: 540px) {
   .topbar { flex-wrap: wrap; height: auto; }

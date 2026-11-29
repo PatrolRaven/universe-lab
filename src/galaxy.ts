@@ -1,11 +1,11 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { applyPlanetCameraKey } from './planet-explorer'
-import { galacticCenterDistance, nearbyRadius, type AtlasMapPoint } from './stellar-atlas'
+import { galacticCenterDistance, nearbyRadius, solarGalacticKpc, type AtlasMapPoint } from './stellar-atlas'
 
 const solarDistance = galacticCenterDistance
 export const galaxyDestinations = [
-  { id: 'solar', kind: 'observed', position: [0, 0, solarDistance] },
+  { id: 'solar', kind: 'observed', position: solarGalacticKpc },
   { id: 'binary', kind: 'educational' },
   { id: 'sandbox', kind: 'scenario' },
 ] as const

@@ -7,6 +7,17 @@ import { G, Simulation } from '../src/physics'
 import { OrbitForecasts } from '../src/trajectories'
 
 describe('Пользовательские модели', () => {
+  it('сохраняет разметку как строку и отбрасывает URL вне схемы', () => {
+    const model = newModel()
+    const title = '<em>Орбита & β</em>'
+    const json = JSON.stringify({
+      ...model, name: title, href: 'https://example.invalid/model',
+      star: { ...model.star, name: title, url: 'https://example.invalid/texture' },
+    })
+    const restored = readModelJSON(json)
+    expect(restored).toEqual({ ...model, name: title, star: { ...model.star, name: title } })
+    expect(decodeModelLink(encodeModelLink(restored))).toEqual(restored)
+  })
   it('воспроизводит наклонённую эллиптическую орбиту после JSON и ссылки', async () => {
     const model = newModel()
     model.name = 'Звезда «Ё» & <орбита> / # + 🌍'

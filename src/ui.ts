@@ -1,3 +1,4 @@
+import { prepareCatalogueEntry } from './catalogue-i18n'
 import { bindAttribute, bindMarkup, bindText, getLocale, localeChanges, numberFormat, registerCatalogueNames, setLocale, t, translate } from './i18n'
 import type { ObjectSpec, Scenario } from './data'
 import type { CustomModel } from './custom-model'
@@ -66,6 +67,9 @@ interface Actions {
   upgradePlanetSurface: () => void
   planetCameraKey: (key: string) => boolean
   togglePlayback: () => void
+  playbackSpeed: (value: number) => void
+  stepSimulation: () => void
+  resetSimulation: () => void
   toggleTouchPan: (enabled: boolean) => void
   escapeExplorer: () => boolean
   navigate: (view: LabView) => void
@@ -79,15 +83,16 @@ interface Actions {
   closeReference: () => void
 }
 
-function referenceContent({ profile }: CatalogEntry) {
+function referenceContent(entry: CatalogEntry) {
+  prepareCatalogueEntry(entry)
+  const { profile } = entry
   const links = (items: readonly (readonly [string, string])[]) =>
     items.map(([label, url]) => '<li><a href="' + (/^https?:/.test(url) ? url : import.meta.env.BASE_URL + url) + '" target="_blank" rel="noopener noreferrer">' + label + '</a></li>').join('')
   const section = (title: string, description?: string) =>
     description ? `<details><summary>${title}</summary><p>${description}</p></details>` : ''
   const sources = [...profile.references, ...(profile.imagery ?? [])]
   return `
-      <p class="article-language" lang="en">Article in Russian</p>
-      <details open><summary>Обзор</summary><p lang="ru">${profile.overview}</p></details>
+      <details open><summary>Обзор</summary><p>${profile.overview}</p></details>
       <details><summary>Характеристики</summary>
         <dl class="planet-values">${profile.properties.map(([label, value]) =>
           '<div><dt>' + label + '</dt><dd>' + value + '</dd></div>').join('')}</dl>
@@ -185,6 +190,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
           <details class="galaxy-sources">
             <summary>О карте и источниках</summary>
             <p>Модель показывает спиральные рукава, центральное утолщение (балдж) и вытянутую звёздную перемычку (бар), а также звёзды, газ и пыль. Положение Солнца опирается на астрономические наблюдения.</p>
+            <p>В окрестностях Солнца расстояния даны в парсеках от Солнца. В общем обзоре начало координат находится в Стрельце A*, а расстояния даны в килопарсеках. Вверх направлен северный галактический полюс.</p>
             <ul>
               <li><a href="https://doi.org/10.1051/0004-6361/201935656" target="_blank" rel="noopener noreferrer">Расстояние до центра · GRAVITY, 2019</a></li>
               <li><a href="https://arxiv.org/abs/1910.03357" target="_blank" rel="noopener noreferrer">Структура рукавов · Reid и соавторы, 2019</a></li>
@@ -261,7 +267,15 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
               <div class="view-help view-help-mouse">${icon('mouse', 14)} <span>Вращение</span><b>·</b><span>Колесо над сценой — масштаб камеры</span><b>·</b><span>Правая кнопка — панорама</span><b>·</b><span>Ctrl+0 — сбросить масштаб страницы</span></div>
               <div class="view-help view-help-touch"><span>Вращение</span><b>·</b><span>Два пальца — перемещение и масштаб</span></div>
               <button type="button" class="planet-action pan-toggle" id="pan-toggle" aria-pressed="false">Перемещать камеру</button>
-              <button type="button" class="planet-action simulation-toggle" id="simulation-toggle" aria-pressed="false" aria-label="Остановить движение тел">${icon('pause', 15)} Пауза</button>
+              <div class="simulation-time">
+                <button type="button" class="planet-action simulation-toggle" id="simulation-toggle" aria-pressed="false" aria-label="Остановить движение тел">${icon('pause', 15)} Пауза</button>
+                <select id="simulation-speed" class="planet-action" aria-label="Темп симуляции">
+                  <option value="0.25">0.25×</option><option value="1" selected>1×</option>
+                  <option value="2">2×</option><option value="4">4×</option>
+                </select>
+                <button type="button" class="planet-action" id="simulation-step" disabled>Один шаг</button>
+                <button type="button" class="planet-action" id="simulation-reset">Сбросить сценарий</button>
+              </div>
               <button type="button" class="inspect-link" id="inspect-open" aria-controls="inspector" aria-expanded="false">${icon('info', 14)}<span id="inspect-label"></span></button>
             </div>
             <div class="view-axis" aria-hidden="true"><span></span><span></span><span></span><i>X</i><i>Y</i><i>Z</i></div>
@@ -276,8 +290,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
             <div class="object-heading" id="object-heading">
               <div><p class="object-type" id="object-type"></p><h3 id="object-name"></h3></div>
             </div>
-            <p class="article-language inspector-language" lang="en">Article in Russian</p>
-            <p lang="ru" id="profile-overview" class="profile-overview" hidden></p>
+            <p id="profile-overview" class="profile-overview" hidden></p>
             <dl id="object-key-values" class="properties"></dl>
             <div class="object-actions">
               <button type="button" class="focus-button" id="focus">${icon('focus', 16)} Навести камеру</button>
@@ -292,10 +305,10 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
             <dl class="properties">
               <div><dt>Масса</dt><dd><span id="mass"></span> <small>M☉</small></dd></div>
               <div><dt>Радиус</dt><dd><span id="radius"></span> <small>км</small></dd></div>
-              <div><dt>Скорость</dt><dd><span id="speed"></span> <small>км/с</small></dd></div>
-              <div><dt>Ускорение</dt><dd><span id="acceleration"></span> <small>а.е./год²</small></dd></div>
+              <div><dt>Скорость</dt><dd><span id="speed"></span> <small id="speed-units">км/с</small></dd></div>
+              <div><dt>Ускорение</dt><dd><span id="acceleration"></span> <small id="acceleration-units">а.е./год²</small></dd></div>
             </dl>
-            <h3 class="section-label coordinates-label">Положение <small id="coordinate-units">а.е.</small></h3>
+            <h3 class="section-label coordinates-label">От барицентра <small id="coordinate-units">а.е.</small></h3>
             <dl class="coordinates">
               <div><dt>X</dt><dd id="coordinate-x"></dd></div>
               <div><dt>Y</dt><dd id="coordinate-y"></dd></div>
@@ -405,6 +418,9 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
   const zoomIn = node<HTMLButtonElement>('zoom-in')
   const zoomOut = node<HTMLButtonElement>('zoom-out')
   const playback = node<HTMLButtonElement>('simulation-toggle')
+  const playbackSpeed = node<HTMLSelectElement>('simulation-speed')
+  const simulationStep = node<HTMLButtonElement>('simulation-step')
+  const simulationReset = node<HTMLButtonElement>('simulation-reset')
   const panToggle = node<HTMLButtonElement>('pan-toggle')
   const explore = node<HTMLButtonElement>('explore-planet')
   const exploreLabel = node('explore-planet-label')
@@ -662,6 +678,9 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
   zoomIn.addEventListener('click', actions.zoomIn, { signal })
   zoomOut.addEventListener('click', actions.zoomOut, { signal })
   playback.addEventListener('click', actions.togglePlayback, { signal })
+  playbackSpeed.addEventListener('change', () => actions.playbackSpeed(Number(playbackSpeed.value)), { signal })
+  simulationStep.addEventListener('click', actions.stepSimulation, { signal })
+  simulationReset.addEventListener('click', actions.resetSimulation, { signal })
   panToggle.addEventListener('click', () => {
     const enabled = panToggle.getAttribute('aria-pressed') !== 'true'
     panToggle.setAttribute('aria-pressed', String(enabled))
@@ -770,7 +789,9 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
       node('object-explorer-title').focus({ preventScroll: true })
     },
     libraryError: library.error,
+    setPlaybackSpeed(speed: number) { playbackSpeed.value = String(speed) },
     playback(paused: boolean) {
+      simulationStep.disabled = !paused || !atlas3D
       playback.setAttribute('aria-pressed', String(paused))
       bindAttribute(playback, 'aria-label', paused ? 'Продолжить движение тел' : 'Остановить движение тел')
       playback.innerHTML = paused ? `${icon('play', 15)} Продолжить` : `${icon('pause', 15)} Пауза`
@@ -780,7 +801,10 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
       activeScenario = scenario
       modelSimulationError.hidden = true
       const satellites = scenario.kind === 'satellites'
-      bindText(coordinateUnits, satellites ? 'км' : 'а.е.')
+      const illustrative = scenario.illustrativeDistances
+      bindText(coordinateUnits, illustrative ? 'мод. ед.' : satellites ? 'км' : 'а.е.')
+      bindText(node('speed-units'), illustrative ? 'мод. ед./год' : 'км/с')
+      bindText(node('acceleration-units'), illustrative ? 'мод. ед./год²' : 'а.е./год²')
       solarBack.hidden = !satellites
       galaxyBack.hidden = satellites
       scenarioDescription.hidden = scenario.kind === undefined
@@ -829,7 +853,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
       bindText(objectType, profile.classification)
       bindText(objectName, () => activeScenario.kind === 'custom' ? profile.name : translate(profile.name))
       bindText(inspectLabel, () => activeScenario.kind === 'custom' ? profile.name : translate(profile.name))
-      profileOverview.textContent = entry?.profile.overview ?? profile.overview ?? ''
+      bindText(profileOverview, entry?.profile.overview ?? profile.overview ?? '')
       profileOverview.hidden = !profileOverview.textContent
       objectValues.innerHTML = (entry?.profile.properties ?? []).slice(0, 3).map(([key, value]) =>
         `<div><dt>${key}</dt><dd>${value}</dd></div>`).join('')
@@ -840,7 +864,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
       bindText(radius, () => profile.radiusKm > 0 ? format.format(profile.radiusKm) : '—')
     },
     readings(body: Body) {
-      speed.textContent = precise.format(magnitude(body.velocity) * 4.74047)
+      speed.textContent = precise.format(magnitude(body.velocity) * (activeScenario.illustrativeDistances ? 1 : 4.74047))
       acceleration.textContent = precise.format(magnitude(body.acceleration))
       const position = activeScenario.kind === 'satellites'
         ? (value: number) => format.format(Math.round(value * AU_KM) || 0)
@@ -908,6 +932,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
       explore.disabled = true
       galaxyMarker.hidden = true
       atlas3D = false
+      for (const control of [playback, playbackSpeed, simulationStep, simulationReset]) control.disabled = true
       if (!education.hidden) void showEducation(false)
       nearbyButton.disabled = true
       for (const { button } of atlasMarkers) button.hidden = true

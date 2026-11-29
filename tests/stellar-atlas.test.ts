@@ -18,6 +18,24 @@ describe('Звёздный атлас', () => {
     }
   })
 
+  it.each([
+    [266.40499480, -28.93617396, [0, 0, -1]], // l=0°, b=0°
+    [318.00438681, 48.32964242, [-1, 0, 0]], // l=90°, b=0°
+    [192.85948, 27.12825, [0, 1, 0]], // North Galactic pole
+  ] as const)('ориентирует направление ICRS (%s°, %s°) по осям сцены', (ra, dec, expected) => {
+    const result = localPosition([ra, dec, 1])
+    expected.forEach((value, axis) => expect(result[axis]).toBeCloseTo(value, 8))
+  })
+
+  it('использует единое преобразование пк → кпк для Солнца, Sgr A* и всех маркеров', () => {
+    const solar = atlasMap.find(point => point.id === 'solar')!
+    expect(solar.local).toEqual([0, 0, 0])
+    expect(Math.hypot(...solar.galactic)).toBeCloseTo(8.178, 8)
+    expect(atlasMap.find(point => point.id === 'sagittarius-a')!.galactic).toEqual([0, 0, 0])
+    for (const point of atlasMap)
+      point.local.forEach((pc, axis) => expect(point.galactic[axis] - solar.galactic[axis]).toBeCloseTo(pc / 1000, 10))
+  })
+
   it('связывает интерактивные тела с каталогом и сохраняет связность орбит', () => {
     const entries = catalogEntries([])
     for (const scenario of atlasScenarios) {

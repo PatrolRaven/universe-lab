@@ -58,6 +58,7 @@ export interface Scenario {
   softening?: number
   stepSize?: number
   trailInterval?: number
+  illustrativeDistances?: boolean
   kind?: 'satellites' | 'stellar' | 'custom'
 }
 
@@ -159,10 +160,10 @@ const sandbox = center([
 ])
 
 export const scenarios: Scenario[] = [
-  { id: 'solar', name: 'Солнечная система', subtitle: '1 звезда · 8 планет',
-    description: 'Исследуйте восемь планет в масштабной модели Солнечной системы.', objects: solar, selection: 'earth', frame: 10.6 },
-  { id: 'binary', name: 'Двойная звезда', subtitle: '2 звезды · 1 планета',
+  { id: 'solar', illustrativeDistances: true, name: 'Солнечная система', subtitle: '1 звезда · 8 планет',
+    description: 'Исследуйте восемь планет Солнечной системы. Расстояния между орбитами в этом обзоре условны.', objects: solar, selection: 'earth', frame: 10.6 },
+  { id: 'binary', illustrativeDistances: true, name: 'Двойная звезда', subtitle: '2 звезды · 1 планета',
     description: 'Наблюдайте, как две звезды обращаются вокруг общего центра масс.', objects: binary, selection: 'atlas', frame: 8.6 },
-  { id: 'sandbox', name: 'Песочница', subtitle: '1 звезда · 4 тела',
+  { id: 'sandbox', illustrativeDistances: true, name: 'Песочница', subtitle: '1 звезда · 4 тела',
     description: 'Изучайте спутник, наклонённые орбиты и массивный газовый гигант.', objects: sandbox, selection: 'dune', frame: 9.7 },
 ]

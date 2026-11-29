@@ -78,6 +78,19 @@ describe('Newtonian gravity', () => {
 })
 
 describe('fixed-step Velocity Verlet', () => {
+  it('steps exactly once without spending accumulated fractional time', () => {
+    const manual = new Simulation(pair())
+    const normal = new Simulation(pair())
+    manual.advance(STEP * .75)
+    expect(manual.stepSafely()).toBe(true)
+    normal.step()
+    expect(manual.elapsed).toBe(STEP)
+    expect(manual.bodies).toEqual(normal.bodies)
+    manual.advance(STEP * .25)
+    normal.step()
+    expect(manual.elapsed).toBe(2 * STEP)
+    expect(manual.bodies).toEqual(normal.bodies)
+  })
   it('changes position with acceleration and averages the old and new accelerations for velocity', () => {
     const initial = pair()
     const sim = new Simulation(initial)

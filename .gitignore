@@ -3,3 +3,4 @@ dist/
 .vite/
 *.local
 .impeccable/hook.cache.json
+test-results/
