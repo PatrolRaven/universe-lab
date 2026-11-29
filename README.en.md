@@ -1,0 +1,43 @@
+# Universe Lab
+
+[Русский](README.md) · [English](README.en.md)
+
+Universe Lab is an interactive Russian-language space encyclopedia. It brings together an orbital simulation, a catalog of celestial bodies, and 3D planet exploration.
+
+[Open Universe Lab](https://patrolraven.github.io/universe-lab/)
+
+[Demo and gallery](docs/demo.md) · [Technical case: architecture, physics, performance, and tests](docs/technical-case.md)
+
+[![Solar System orbital simulation](docs/gallery/simulation.jpg)](docs/demo.md)
+
+## Sections
+
+- **Galaxy.** An interactive map of the Milky Way opens at startup. Drag the map to rotate it, zoom with the wheel or a two-finger gesture, and pan with the right mouse button or two fingers. Select the Solar System marker to open its simulation. “Binary Star” and “Sandbox” are available in the model list outside the map. The galaxy shape and star field are procedurally generated, while the Sun's position is based on observations.
+- **Simulation.** A full-screen planetarium with three scenarios. Select bodies on the scene or in the bottom bar, read details in the side panel, change the view, and control the visibility of orbits, trails, labels, and glow.
+- **Library.** An index and illustrated articles about the Sun, eight planets, five dwarf planets, 22 natural satellites, and eight educational bodies. The index searches Russian and English names and filters by type. For bodies present in the scene, you can focus the camera from their article.
+- **Explorer.** Interactive globes of the eight planets. Use the arrows to rotate a globe and `+` and `−` to zoom. On touchscreens, drag with one finger and pinch with two. The back button returns to the scene or to the previous article and search results. Reference pages are available without WebGL.
+
+Reference data and source links are included in the articles. Image credits for the encyclopedia and globe maps are listed in [object image sources](public/objects/SOURCES.md), [planet map sources](public/planets/SOURCES.md), and [Earth map sources](public/earth/SOURCES.md). Scene distances are adjusted for clarity. The simulation is not intended for ephemeris calculations.
+
+## Star atlas
+
+The catalog adds 24 entries. Search accepts Russian and international names. Select an object layer or open the region within 30 pc of the Sun. Exoplanets appear on the overview map at the position of their host star. “Open model” is available for Sirius, Proxima Centauri, and TRAPPIST-1.
+
+Positions are calculated from ICRS coordinates and distance estimates. Sources and parameters are listed in the catalog articles. Periods in the articles come from publications or catalogs. Simulations use published orbital parameters and illustrative initial positions for the bodies, so they are not intended for ephemeris calculations.
+
+## Run locally
+
+You need Node.js 22, npm, and a browser with WebGL 2 for the 3D scene.
+
+```bash
+npm ci
+npm run dev
+```
+
+Run checks with `npm test` and `npm run build`. The production build is written to `dist/`. GitHub Actions checks changes to the `main` branch and publishes them to GitHub Pages.
+
+## Technologies
+
+TypeScript, Three.js, WebGL 2, Vite, and Vitest. The physics engine calculates pairwise gravity with the Velocity Verlet method. The simulation runs automatically. The system's reduced-motion setting pauses simulation time and disables travel animations.
+
+Add new interface elements and educational materials in Russian. Keep scientific notation in its standard form.

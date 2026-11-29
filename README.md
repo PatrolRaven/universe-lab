@@ -1,5 +1,7 @@
 # Universe Lab
 
+[Русский](README.md) · [English](README.en.md)
+
 Universe Lab — интерактивная космическая энциклопедия на русском языке. Она соединяет симуляцию орбит, каталог небесных тел и трёхмерное исследование планет.
 
 [Открыть Universe Lab](https://patrolraven.github.io/universe-lab/)
