@@ -722,6 +722,37 @@ svg { flex-shrink: 0; vertical-align: middle; }
   .main-nav .planet-action { min-height: 44px; padding-inline: 5px; font-size: 12px; }
 }
 
+
+@media (max-width: 430px) {
+  .topbar { gap: 4px; padding-inline: 6px; }
+  .brand { gap: 3px; }
+  .brand-mark { width: 25px; }
+  .brand h1 { font-size: 17px; }
+  .main-nav { gap: 0; }
+  .main-nav .planet-action { padding-inline: 2px; font-size: 12px; }
+}
+
+@media (orientation: landscape) and (max-height: 450px) {
+  #app[data-planet-state="overview"][data-view="simulation"] .viewport { height: 100%; }
+  #app[data-planet-state="overview"][data-view="simulation"] .view-help { display: none; }
+  #app[data-planet-state="overview"][data-view="simulation"] .view-actions {
+    display: flex;
+    align-items: center;
+  }
+  #app[data-planet-state="overview"][data-view="simulation"] .view-header h2 {
+    font-size: clamp(26px, 4vw, 35px);
+  }
+  #app[data-planet-state="overview"][data-view="simulation"] .scene-settings {
+    inset: 12px 76px auto auto;
+    min-height: 44px;
+  }
+  #app[data-planet-state="overview"][data-view="simulation"] .catalog {
+    grid-area: 1 / 1;
+    inset: 64px 12px auto auto;
+    max-height: calc(100% - 76px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
