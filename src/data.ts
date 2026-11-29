@@ -58,7 +58,7 @@ export interface Scenario {
   softening?: number
   stepSize?: number
   trailInterval?: number
-  kind?: 'satellites' | 'stellar'
+  kind?: 'satellites' | 'stellar' | 'custom'
 }
 
 function star(id: string, name: string, mass: number, radius: number, size: number, color: string): ObjectSpec {

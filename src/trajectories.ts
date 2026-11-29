@@ -1,19 +1,26 @@
 ﻿import type { Simulation, Vector } from './physics'
+import { ModelError, unstableMessage } from './custom-model'
 
 const ORBIT_POINTS = 320
 
 export class OrbitForecasts {
   private readonly recent = new WeakMap<object, { signature: string; paths: Float32Array[] }>()
 
-  get(scenario: object, simulation: Simulation, periods: readonly number[]) {
+  get(scenario: object, simulation: Simulation, periods: readonly number[], guarded = false) {
     const signature = JSON.stringify([
-      simulation.stepSize, simulation.gravity, simulation.softening, periods,
+      simulation.stepSize, simulation.gravity, simulation.softening, periods, guarded,
       simulation.bodies.map(({ id, mass, position, velocity }) => [id, mass, position, velocity]),
     ])
     const cached = this.recent.get(scenario)
     if (cached?.signature === signature) return cached.paths
 
     const future = simulation.fork()
+    if (guarded && !periods.every(period => Number.isFinite(period) && period > 0 && Math.round(period / future.stepSize) <= 26000))
+      throw new ModelError(unstableMessage)
+    let remaining = 100000
+    const countSubstep = guarded ? () => {
+      if (--remaining < 0) throw new ModelError(unstableMessage)
+    } : undefined
     const samples = periods.map(period => {
       const end = Math.round(period / future.stepSize)
       const count = end > 0 ? Math.min(ORBIT_POINTS, end + 1) : 0
@@ -21,6 +28,7 @@ export class OrbitForecasts {
     })
     const end = Math.max(0, ...samples.map(sample => sample.end))
     for (let tick = 0; tick <= end; tick++) {
+      if (guarded && !future.isRenderable()) throw new ModelError(unstableMessage)
       for (let i = 0; i < samples.length; i++) {
         const sample = samples[i]
         if (tick !== sample.next) continue
@@ -30,7 +38,7 @@ export class OrbitForecasts {
           ? Math.round(sample.end * sample.index / (sample.count - 1))
           : Infinity
       }
-      if (tick < end) future.step()
+      if (tick < end) future.step(countSubstep)
     }
 
     const paths = samples.map(sample => sample.points)

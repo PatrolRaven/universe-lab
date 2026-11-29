@@ -107,6 +107,7 @@ export function createLibrary(element: HTMLElement, entries: CatalogEntry[], ope
       <aside class="encyclopedia-index" aria-labelledby="library-title">
         <div class="encyclopedia-search">
           <h2 id="library-title" tabindex="-1">Библиотека</h2>
+          <button class="planet-action" type="button" data-compare>Сравнить тела</button>
           <label>Поиск<input type="search" id="library-search" placeholder="Например, Марс или Mars" autocomplete="off"></label>
           <label>Категория<select id="library-category">
             <option value="all">Все категории</option>
@@ -124,7 +125,10 @@ export function createLibrary(element: HTMLElement, entries: CatalogEntry[], ope
         </div>
       </aside>
       <div class="encyclopedia-reading">
-        <button class="planet-action encyclopedia-list-back" type="button" data-library-list>К списку объектов</button>
+        <div class="library-reading-tools">
+          <button class="planet-action encyclopedia-list-back" type="button" data-library-list>К списку объектов</button>
+          <button class="planet-action library-compare-mobile" type="button" data-compare>Сравнить тела</button>
+        </div>
         <article class="encyclopedia-entry"></article>
         <p id="library-error" role="status" hidden></p>
       </div>

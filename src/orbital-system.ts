@@ -1,5 +1,5 @@
 import type { ObjectSpec, Scenario } from './data'
-import { G } from './physics'
+import { G, type Vector } from './physics'
 import { YEARS_PER_SECOND } from './clock'
 
 export const AU_KM = 149597870.7
@@ -10,11 +10,39 @@ export interface OrbitElements {
   axis: number
   eccentricity: number
   inclination?: number
+  orientation?: { meanAnomaly: number; ascendingNode: number; argumentOfPeriapsis: number }
 }
 
 export function orbitingBody(primary: OrbitalBody, body: OrbitalBody, orbit: OrbitElements, angle: number): ObjectSpec {
-  const { axis, eccentricity, inclination = 0 } = orbit
+  const { axis, eccentricity, inclination = 0, orientation } = orbit
   const totalMass = primary.mass + body.mass
+  if (orientation) {
+    const { meanAnomaly, ascendingNode, argumentOfPeriapsis } = orientation
+    let low = 0
+    let high = 2 * Math.PI
+    for (let i = 0; i < 48; i++) {
+      const mid = (low + high) / 2
+      if (mid - eccentricity * Math.sin(mid) < meanAnomaly) low = mid
+      else high = mid
+    }
+    const anomaly = meanAnomaly === 0 ? 0 : (low + high) / 2
+    const cosine = Math.cos(anomaly)
+    const sine = Math.sin(anomaly)
+    const minorAxisRatio = Math.sqrt(1 - eccentricity ** 2)
+    const speed = Math.sqrt(G * totalMass / axis) / (1 - eccentricity * cosine)
+    const rotate = (x: number, z: number): Vector => {
+      const p = x * Math.cos(argumentOfPeriapsis) - z * Math.sin(argumentOfPeriapsis)
+      const q = x * Math.sin(argumentOfPeriapsis) + z * Math.cos(argumentOfPeriapsis)
+      const projected = q * Math.cos(inclination)
+      return [p * Math.cos(ascendingNode) - projected * Math.sin(ascendingNode), q * Math.sin(inclination),
+        p * Math.sin(ascendingNode) + projected * Math.cos(ascendingNode)]
+    }
+    return {
+      ...body, position: rotate(axis * (cosine - eccentricity), axis * minorAxisRatio * sine),
+      velocity: rotate(-speed * sine, speed * minorAxisRatio * cosine),
+      period: Math.sqrt(axis ** 3 / totalMass),
+    }
+  }
   const distance = axis * (1 - eccentricity)
   const speed = Math.sqrt(G * totalMass * (1 + eccentricity) / distance)
   const x = Math.cos(angle)

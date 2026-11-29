@@ -191,7 +191,8 @@ function siriusSystem(): Scenario {
     records.push({
       id, name, englishName: 'Sirius ' + label, category: 'star', classification, coordinates: pair.coordinates,
       hostId: pair.id, systemId: pair.id, overview: `Компонент двойной системы Сириуса. ${description}`,
-      sources: [simbad('Sirius ' + label), source], properties: [['Динамическая масса', format.format(mass) + ' M☉']],
+      sources: [simbad('Sirius ' + label), source],
+      properties: [['Динамическая масса', format.format(mass) + ' M☉'], ['Орбитальный период', format.format(period) + ' года']],
     })
     return {
       id, mass, period, position: [distance * fraction, 0, 0], velocity: [0, 0, speed * fraction],

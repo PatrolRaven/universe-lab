@@ -1,0 +1,133 @@
+#app:is([data-view="models"], [data-view="compare"]) .laboratory {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.laboratory-tool {
+  width: 100%;
+  padding: clamp(16px, 4vw, 48px) max(16px, calc((100% - 960px) / 2)) 40px;
+  background: #0b1320;
+}
+
+.laboratory-tool :is(h2, h3, h4) {
+  margin: 0;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.laboratory-tool h2 { font: 600 clamp(27px, 4vw, 40px)/1.15 var(--display); }
+.laboratory-tool h3 { font-size: 19px; }
+.laboratory-tool h4 { font-size: 15px; }
+.laboratory-tool section { margin-block: 26px; }
+.laboratory-tool p { margin-block: 10px; }
+.tool-heading, .tool-actions, .library-reading-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.tool-heading { justify-content: space-between; gap: 12px; }
+.tool-actions button, .model-bodies button, .library-reading-tools button { min-height: 44px; }
+.tool-hint, #model-empty, .compare-source, #model-mass { color: var(--muted); }
+#model-dirty { color: #f5d198; font-size: 13px; }
+#model-error, #model-storage, .model-field-error { color: #ffb9b9; }
+
+.model-saved, .model-bodies { list-style: none; padding: 0; margin: 10px 0; }
+.model-saved li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-height: 52px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.model-saved li > span { min-width: 0; overflow-wrap: anywhere; }
+.model-editor { border-top: 1px solid var(--edge); padding-top: 22px; }
+.model-editor > #model-name { max-width: 42ch; margin-top: 14px; }
+.model-workbench {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) minmax(0, 3fr);
+  gap: 18px;
+  padding-block: 16px;
+}
+.model-bodies { display: grid; gap: 5px; }
+.model-bodies button {
+  width: 100%;
+  text-align: start;
+  justify-content: flex-start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.model-bodies button[aria-pressed="true"] { background: #1a3645; border-color: #61c9e2; }
+.model-input-grid, .compare-selectors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.model-field, #model-link-field { display: grid; gap: 5px; min-width: 0; }
+.model-field label, #model-link-field { color: #dbe8f8; font-size: 14px; }
+.model-field :is(input, select), #model-link {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  font: inherit;
+  color: inherit;
+  background: #101e2c;
+  border: 1px solid #4b6379;
+  border-radius: 6px;
+  color-scheme: dark;
+}
+.model-field input[aria-invalid="true"] { border-color: #ffb9b9; }
+.model-editor :is(details, .model-order, #model-link-field) { margin-top: 14px; }
+.model-editor summary { min-height: 32px; cursor: pointer; }
+.compare-selectors { margin-block: 24px 12px; }
+.compare-selectors p { margin: 0; overflow-wrap: anywhere; }
+.compare-choice-label { margin-top: 2px; }
+.comparison-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.comparison-table :is(th, td) {
+  padding: 10px 8px;
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--edge);
+}
+.comparison-table th:first-child { width: 27%; }
+.comparison-table td { font-variant-numeric: tabular-nums; }
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.view-header .custom-scenario-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#model-simulation-error {
+  max-width: 48ch;
+  padding: 8px;
+  background: #281c25;
+  color: #ffd1d1;
+  border-radius: 6px;
+  margin-top: 8px;
+  font-size: 13px;
+}
+.library-reading-tools { display: none; }
+
+@media (max-width: 700px) {
+  .library-reading-tools { display: flex; margin-bottom: 10px; }
+  .model-workbench, .model-input-grid { grid-template-columns: minmax(0, 1fr); }
+  .model-bodies { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 440px) {
+  .topbar:has(#nav-models):not(:has(#main-nav[hidden])) { flex-wrap: wrap; justify-content: center; gap: 0; }
+  .topbar:has(#nav-models) .main-nav { justify-content: center; flex: 1 0 100%; }
+  #app:has(.topbar #nav-models) .laboratory { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .comparison-table :is(th, td) { padding-inline: 4px; }
+}

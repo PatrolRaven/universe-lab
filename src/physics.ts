@@ -83,18 +83,55 @@ export class Simulation {
     return new Simulation(this.bodies, this.stepSize, this.gravity, this.softening)
   }
 
-  step() {
-    this.resolveStep(this.stepSize, this.closeRange, MAX_SPLIT_DEPTH)
+  isRenderable() {
+    if (!this.bodies.every(({ position, velocity, acceleration }) => position.every(value => Number.isFinite(Math.fround(value)))
+      && velocity.every(Number.isFinite) && acceleration.every(Number.isFinite))) return false
+    if (this.softening !== 0) return true
+
+    // Point masses at the same coordinates have no defined mutual acceleration.
+    for (let i = 0; i < this.bodies.length; i++) {
+      const [x, y, z] = this.bodies[i].position
+      for (let j = i + 1; j < this.bodies.length; j++) {
+        const [otherX, otherY, otherZ] = this.bodies[j].position
+        if (x === otherX && y === otherY && z === otherZ) return false
+      }
+    }
+    return true
+  }
+
+  advanceSafely(years: number) {
+    const checkpoint = this.bodies.map(({ position, velocity, acceleration }) => ({
+      position: [...position] as Vector, velocity: [...velocity] as Vector, acceleration: [...acceleration] as Vector,
+    }))
+    const { ticks, accumulator, closestSquared } = this
+    try {
+      this.advance(years, () => {
+        if (!this.isRenderable()) throw new RangeError('Non-finite simulation state')
+      })
+      return true
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error
+      this.bodies.forEach((body, index) => Object.assign(body, checkpoint[index]))
+      this.ticks = ticks
+      this.accumulator = accumulator
+      this.closestSquared = closestSquared
+      return false
+    }
+  }
+
+  step(beforeIntegrate?: () => void) {
+    this.resolveStep(this.stepSize, this.closeRange, MAX_SPLIT_DEPTH, beforeIntegrate)
     this.ticks++
   }
 
-  private resolveStep(dt: number, range: number, depth: number) {
+  private resolveStep(dt: number, range: number, depth: number, beforeIntegrate?: () => void) {
     if (depth > 0 && this.needsSplit(dt, range)) {
       const half = dt * 0.5
       const halfRange = range * HALF_STEP_RANGE
-      this.resolveStep(half, halfRange, depth - 1)
-      this.resolveStep(half, halfRange, depth - 1)
+      this.resolveStep(half, halfRange, depth - 1, beforeIntegrate)
+      this.resolveStep(half, halfRange, depth - 1, beforeIntegrate)
     } else {
+      beforeIntegrate?.()
       this.integrate(dt)
     }
   }

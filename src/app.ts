@@ -8,6 +8,7 @@ import type { ExplorerQuality, ExplorerState } from './planet-explorer'
 import { catalogEntries, type CatalogAction, type CatalogEntry } from './library'
 import { atlasMap, atlasScenarios } from './stellar-atlas'
 import { satelliteScenarios } from './satellite-systems'
+import { buildCustomScenario, ModelError, unstableMessage, type CustomModel } from './custom-model'
 
 let scenario = scenarios[0]
 let simulation = new Simulation(scenario.objects)
@@ -20,6 +21,7 @@ let explorerState: ExplorerState = 'overview'
 let explorerQuality: ExplorerQuality = 'unavailable'
 let explorerError: string | undefined
 let explorerPanel = false
+let pendingModelLink = false
 let view: LabView = 'galaxy'
 let reference: { trigger: HTMLElement | null; scrollX: number; scrollY: number } | undefined
 interface ScenarioState {
@@ -39,6 +41,7 @@ const localScenarios = [...scenarios, ...satelliteScenarios]
 const entries = catalogEntries(localScenarios)
 const availableScenarios = [...localScenarios, ...atlasScenarios]
 const ui = createUI(document.querySelector('#app')!, localScenarios, entries, {
+  launchModel,
   scenario: id => {
     const next = availableScenarios.find(item => item.id === id)
     if (next && next !== scenario) openScenario(next)
@@ -104,7 +107,7 @@ function navigate(next: typeof view, focusTarget: 'navigation' | 'restore' | 'sc
   ui.navigate(next, focusTarget)
   sceneFade?.cancel()
   scene?.setGalaxy(next === 'galaxy')
-  if (previous !== 'library' && next !== 'library' && !reducedMotion.matches) {
+  if ((previous === 'galaxy' || previous === 'simulation') && (next === 'galaxy' || next === 'simulation') && !reducedMotion.matches) {
     sceneFade = ui.viewport.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' })
   }
   clock.rebase(performance.now())
@@ -173,6 +176,7 @@ function updateExplorer(state: ExplorerState, quality: ExplorerQuality, error?: 
     navigate('library', 'restore')
     ui.libraryError(error ?? '', Boolean(error))
   }
+  if (state === 'overview' && pendingModelLink) queueMicrotask(openModelLink)
 }
 
 function updateReadings() {
@@ -206,7 +210,7 @@ function restoreScenario(state: ScenarioState) {
 }
 
 function load(next: Scenario, state?: ScenarioState) {
-  if (loaded) visited.set(scenario.id, captureScenario())
+  if (loaded && scenario.kind !== 'custom') visited.set(scenario.id, captureScenario())
   scenario = next
   simulation = state?.simulation ?? new Simulation(next.objects, next.stepSize, undefined, next.softening)
   loaded = true
@@ -224,6 +228,28 @@ function openScenario(next: Scenario) {
   load(next, visited.get(next.id))
 }
 
+function launchModel(model: CustomModel) {
+  if (!scene) throw new ModelError('Для запуска 3D-модели нужен WebGL 2. Сохранить или экспортировать модель можно из редактора.')
+  const next = buildCustomScenario(model)
+  const initial = new Simulation(next.objects, next.stepSize, undefined, next.softening)
+  scene.prepareOrbits(next, initial)
+  navigate('simulation', 'scene')
+  load(next, { simulation: initial, selectedId: next.selection, paused: false })
+  ui.modelError('')
+}
+
+function openModelLink() {
+  pendingModelLink = location.hash.startsWith('#model=')
+  if (!pendingModelLink) return
+  if (explorerState !== 'overview') {
+    scene?.exitExplorer()
+    return
+  }
+  pendingModelLink = false
+  navigate('models')
+  ui.models.openLink(location.hash.slice(7))
+}
+
 ui.navigate(view)
 try {
   scene = new SpaceScene(ui.viewport, ui.labels, select, () => {
@@ -239,13 +265,26 @@ try {
   ui.sceneError('Включите аппаратное ускорение или откройте лабораторию в браузере с поддержкой WebGL 2.')
 }
 
+openModelLink()
+window.addEventListener('hashchange', openModelLink, { signal: lifecycle.signal })
+
 function sampleTrails() {
   scene?.sampleTrails(simulation)
 }
 
 function advanceClock(now: number) {
   const years = clock.sample(now)
-  if (years > 0) simulation.advance(years * (scenario.timeScale ?? 1), sampleTrails)
+  if (years <= 0) return
+  const elapsed = years * (scenario.timeScale ?? 1)
+  if (scenario.kind !== 'custom') {
+    simulation.advance(elapsed, sampleTrails)
+    return
+  }
+  if (simulation.advanceSafely(elapsed)) sampleTrails()
+  else {
+    setPaused(true)
+    ui.modelError(unstableMessage + ' Вернитесь в «Мои системы», чтобы изменить параметры.')
+  }
 }
 
 let previousFrame = performance.now()

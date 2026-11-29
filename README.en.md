@@ -31,6 +31,12 @@ Open a model under “Scenarios and layers”, from the Earth, Jupiter, or Satur
 
 The engine uses physical masses and distances. Enlarged body sizes apply to rendering. Initial phases are illustrative, and the simulation treats bodies as point masses. [JPL satellite physical parameters](https://ssd.jpl.nasa.gov/sats/phys_par/) · [JPL satellite mean elements](https://ssd.jpl.nasa.gov/sats/elem/)
 
+## Custom systems
+
+Open “Мои системы” (My systems) to build a model with one star and up to eight planets, set their orbits, and run the simulation. Models are stored in the current browser. Export JSON or share a link to transfer the initial parameters and reproduce the simulation in another browser.
+
+Use “Сравнить тела” (Compare bodies) in the library to compare the mass, radius, and orbital period of catalog objects and bodies from saved models. Editing, sharing, and comparison work without WebGL. Running the 3D simulation requires WebGL 2. Valid initial parameters do not guarantee long-term orbital stability.
+
 ## Run locally
 
 You need Node.js 22, npm, and a browser with WebGL 2 for the 3D scene.

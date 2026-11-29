@@ -1,4 +1,8 @@
 import type { ObjectSpec, Scenario } from './data'
+import type { CustomModel } from './custom-model'
+import { createModelsView } from './models-view'
+import { createCompareView } from './compare-view'
+import './lab-tools.css'
 import type { Body } from './physics'
 import { AU_KM } from './orbital-system'
 import type { Layers } from './scene'
@@ -7,6 +11,8 @@ import type { ExplorerQuality, ExplorerState } from './planet-explorer'
 import { createLibrary, filterCatalog, type CatalogAction, type CatalogEntry } from './library'
 import { atlasKinds, atlasMap, atlasObjects, nearbyRadius, type AtlasMapPoint } from './stellar-atlas'
 import { articleContent, handleMediaError, objectFigure } from './reference-view'
+
+const escapeMarkup = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 
 const icons = {
   logo: '<circle cx="12" cy="12" r="8"/><ellipse cx="12" cy="12" rx="12" ry="4.4" transform="rotate(-38 12 12)"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/>',
@@ -40,10 +46,11 @@ const displays: { key: keyof Layers, title: string, icon: Icon }[] = [
   { key: 'effects', title: 'Свечение и туманности', icon: 'effects' },
 ]
 
-export type LabView = 'galaxy' | 'simulation' | 'library'
+export type LabView = 'galaxy' | 'simulation' | 'library' | 'models' | 'compare'
 
 interface Actions {
   scenario: (id: string) => void
+  launchModel: (model: CustomModel) => void
   select: (id: string) => void
   focus: () => void
   overview: () => void
@@ -125,6 +132,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
           <button class="planet-action" id="nav-galaxy" type="button" aria-current="page">Галактика</button>
           <button class="planet-action" id="nav-simulation" type="button" hidden>Система</button>
           <button class="planet-action" id="nav-library" type="button">Библиотека</button>
+          <button class="planet-action" id="nav-models" type="button">Мои системы</button>
         </nav>
       </header>
 
@@ -222,6 +230,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
             <button class="planet-action" id="solar-back" type="button" hidden>${icon('back', 16)} В Солнечную систему</button>
             <span id="atlas-model-label" class="atlas-model-label" hidden>Реконструкция орбит</span>
             <h2 id="view-title"></h2>
+            <p id="model-simulation-error" role="alert" hidden></p>
           </div>
           <div class="planet-toolbar" id="planet-toolbar" hidden>
             <div class="planet-toolbar-actions">
@@ -293,6 +302,8 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
         </div>
       </main>
 
+      <main class="library laboratory-tool" id="models" aria-labelledby="models-title" hidden></main>
+      <main class="library laboratory-tool" id="compare" aria-labelledby="compare-title" hidden></main>
       <footer class="body-selector" id="body-selector" aria-label="Небесные тела"></footer>
     </div>`
 
@@ -308,6 +319,10 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
   const navGalaxy = node<HTMLButtonElement>('nav-galaxy')
   const navSimulation = node<HTMLButtonElement>('nav-simulation')
   const navLibrary = node<HTMLButtonElement>('nav-library')
+  const navModels = node<HTMLButtonElement>('nav-models')
+  const modelsElement = node('models')
+  const compareElement = node('compare')
+  const modelSimulationError = node('model-simulation-error')
   const libraryElement = node('library')
   const referenceElement = node('object-explorer')
   const referenceSections = node('object-explorer-sections')
@@ -401,6 +416,10 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
   let hasOpenedSystem = false
   const entriesById = new Map(entries.map(entry => [entry.id, entry]))
   const library = createLibrary(libraryElement, entries, actions.openCatalogEntry, signal)
+  const models = createModelsView(modelsElement, actions.launchModel, signal)
+  const comparison = createCompareView(compareElement, entries, models.saved, () => actions.navigate('library'), signal)
+  for (const button of libraryElement.querySelectorAll('[data-compare]'))
+    button.addEventListener('click', () => actions.navigate('compare'), { signal })
   const pointIds = new Set(atlasMarkers.map(({ point }) => point.id))
   const atlasEntries = entries.filter(entry => pointIds.has(entry.id))
   let atlasSelection = ''
@@ -518,6 +537,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
   }, { signal })
   navSimulation.addEventListener('click', () => actions.navigate('simulation'), { signal })
   navLibrary.addEventListener('click', () => actions.navigate('library'), { signal })
+  navModels.addEventListener('click', () => actions.navigate('models'), { signal })
 
   function showSettings(open: boolean) {
     sceneCatalog.hidden = !open
@@ -629,7 +649,12 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
   }, { signal })
 
   return {
-    viewport, labels, galaxyMarker, atlasMarkers,
+    viewport, labels, galaxyMarker, atlasMarkers, models,
+    modelError(message: string) {
+      modelSimulationError.hidden = !message
+      modelSimulationError.textContent = message
+      models.reportSimulationError(message)
+    },
     navigate(view: LabView, focusTarget?: 'navigation' | 'restore' | 'scene') {
       if (libraryOpen && view !== 'library') library.remember()
       libraryOpen = view === 'library'
@@ -637,7 +662,11 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
       nav.hidden = false
       root.dataset.view = view
       const galaxyOpen = view === 'galaxy'
-      workspace.hidden = libraryOpen
+      const toolOpen = view === 'models' || view === 'compare'
+      modelsElement.hidden = view !== 'models'
+      compareElement.hidden = view !== 'compare'
+      if (view === 'compare') comparison.refresh()
+      workspace.hidden = libraryOpen || toolOpen
       bodySelector.hidden = view !== 'simulation'
       libraryElement.hidden = !libraryOpen
       galaxyPanel.hidden = galaxyOverlay.hidden = !galaxyOpen
@@ -648,12 +677,16 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
       workspace.setAttribute('aria-label', galaxyOpen ? 'Галактический обзор' : 'Орбитальная симуляция')
       if (galaxyOpen) viewport.setAttribute('aria-describedby', 'galaxy-key-help')
       else viewport.removeAttribute('aria-describedby')
-      const current = libraryOpen ? navLibrary : galaxyOpen ? navGalaxy : navSimulation
-      for (const button of [navLibrary, navGalaxy, navSimulation]) button.removeAttribute('aria-current')
+      const current = libraryOpen || view === 'compare' ? navLibrary : view === 'models' ? navModels : galaxyOpen ? navGalaxy : navSimulation
+      for (const button of [navLibrary, navGalaxy, navSimulation, navModels]) button.removeAttribute('aria-current')
       current.setAttribute('aria-current', 'page')
       skip.href = libraryOpen ? '#library' : galaxyOpen ? '#viewport' : '#body-selector'
       skip.textContent = libraryOpen ? 'Перейти к библиотеке' : galaxyOpen ? 'Перейти к карте галактики' : 'Перейти к выбору небесных тел'
-      if (focusTarget && libraryOpen) library.focus(focusTarget === 'restore')
+      if (toolOpen) {
+        skip.href = '#' + view + '-title'
+        skip.textContent = view === 'models' ? 'Перейти к моделям' : 'Перейти к сравнению'
+        if (focusTarget) node(view + '-title').focus({ preventScroll: true })
+      } else if (focusTarget && libraryOpen) library.focus(focusTarget === 'restore')
       else if (focusTarget === 'navigation') current.focus({ preventScroll: true })
       else if (focusTarget === 'scene') {
         viewport.focus({ preventScroll: true })
@@ -664,12 +697,13 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
       if (fromLibrary) library.remember()
       libraryOpen = false
       root.dataset.view = 'reference'
-      workspace.hidden = bodySelector.hidden = libraryElement.hidden = true
+      workspace.hidden = bodySelector.hidden = libraryElement.hidden = modelsElement.hidden = compareElement.hidden = true
       referenceElement.hidden = false
       referenceElement.scrollTop = 0
       navLibrary.removeAttribute('aria-current')
       navSimulation.removeAttribute('aria-current')
       navGalaxy.removeAttribute('aria-current')
+      navModels.removeAttribute('aria-current')
       referenceSections.innerHTML = articleContent(entry, { titleId: 'object-explorer-title' })
       referenceBackLabel.textContent = fromLibrary ? 'К библиотеке' : galaxyPanel.hidden ? 'К системе' : 'К атласу'
       skip.href = '#object-explorer-title'
@@ -684,6 +718,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
     },
     scenario(scenario: Scenario) {
       activeScenario = scenario
+      modelSimulationError.hidden = true
       const satellites = scenario.kind === 'satellites'
       coordinateUnits.textContent = satellites ? 'км' : 'а.е.'
       solarBack.hidden = !satellites
@@ -692,6 +727,8 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
       scenarioDescription.textContent = scenario.description
       topSystem.textContent = scenario.name
       viewTitle.textContent = scenario.name
+      viewTitle.classList.toggle('custom-scenario-title', scenario.kind === 'custom')
+      viewTitle.title = scenario.kind === 'custom' ? scenario.name : ''
       node('atlas-model-label').hidden = scenario.kind !== 'stellar'
       for (const button of scenarioButtons) button.setAttribute('aria-pressed', String(button.dataset.scenario === scenario.id))
       bodySelector.innerHTML = scenario.objects.map(spec => {
@@ -699,9 +736,9 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
         const image = map
           ? `url('${new URL(map, new URL(import.meta.env.BASE_URL, location.href)).href}')`
           : `radial-gradient(circle at 34% 28%, ${spec.appearance.color}, #07101b 76%)`
-        return `<button type="button" class="body-choice" data-body="${spec.id}" aria-pressed="false" aria-label="Выбрать ${spec.profile.name}">
+        return `<button type="button" class="body-choice" data-body="${spec.id}" aria-pressed="false" aria-label="Выбрать ${escapeMarkup(spec.profile.name)}">
           <span class="body-thumbnail ${stars(spec.appearance.kind) ? 'stellar' : ''}" style="--body-color:${spec.appearance.color};--body-image:${image}"></span>
-          <span>${spec.profile.name}</span>
+          <span>${escapeMarkup(spec.profile.name)}</span>
         </button>`
       }).join('')
     },
@@ -716,6 +753,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
           <h2 id="planet-panel-title">${entry.name}</h2>
           <button class="planet-action planet-close" type="button" id="planet-close" aria-label="Закрыть справку">${icon('close', 18)}</button>
         </div>${referenceContent(entry)}` : ''
+      node('object-reference').hidden = !entry
       updateExploreButton()
       for (const button of bodySelector.querySelectorAll<HTMLButtonElement>('[data-body]')) {
         button.setAttribute('aria-pressed', String(button.dataset.body === spec.id))

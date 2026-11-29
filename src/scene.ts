@@ -1,7 +1,7 @@
 ﻿import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { ObjectSpec, Scenario } from './data'
-import type { Simulation, Vector } from './physics'
+import { Simulation, type Vector } from './physics'
 import { haloMaterial, ringMaterial, surfaceMaterial } from './materials'
 import { addSky } from './sky'
 import { Galaxy } from './galaxy'
@@ -299,9 +299,17 @@ export class SpaceScene {
     }
   }
 
+  prepareOrbits(scenario: Scenario, simulation: Simulation) {
+    const custom = scenario.kind === 'custom'
+    const state = custom && simulation.elapsed > 0
+      ? new Simulation(scenario.objects, scenario.stepSize, undefined, scenario.softening)
+      : simulation
+    return this.forecasts.get(scenario, state, scenario.objects.map(spec => spec.period), custom)
+  }
+
   load(scenario: Scenario, simulation: Simulation) {
+    const paths = this.prepareOrbits(scenario, simulation)
     this.finishExplorer()
-    const paths = this.forecasts.get(scenario, simulation, scenario.objects.map(spec => spec.period))
     if (scenario !== this.activeScenario) {
       disposeTree(this.contents, this.sharedGeometries)
       this.contents.clear()
