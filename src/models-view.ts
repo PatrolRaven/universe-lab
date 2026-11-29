@@ -1,3 +1,4 @@
+import { bindMarkup, bindText, numberFormat, t, translate } from './i18n'
 import {
   createPlanet, decodeModelLink, encodeModelLink, modelJSON, ModelError, MODEL_STORAGE, newModel,
   readModelFile, readSavedModels, validateModel, EARTH_MASS, type CustomModel, type SavedModel,
@@ -8,7 +9,7 @@ const orbitFields = [
   ['inclination', 'Наклон', '°'], ['meanAnomaly', 'Начальная средняя аномалия', '°'],
   ['ascendingNode', 'Долгота восходящего узла', '°'], ['argumentOfPeriapsis', 'Аргумент перицентра', '°'],
 ] as const
-const massFormat = new Intl.NumberFormat('ru-RU', { maximumSignificantDigits: 7 })
+const massFormat = numberFormat({ maximumSignificantDigits: 7 })
 const message = (error: unknown, fallback: string) => error instanceof ModelError ? error.message : fallback
 
 export function createModelsView(
@@ -54,6 +55,7 @@ export function createModelsView(
       <label id="model-link-field" hidden>Ссылка на модель<input id="model-link" type="url" readonly></label>
     </form>`
 
+  bindMarkup(root)
   const node = <T extends HTMLElement = HTMLElement>(id: string) => root.querySelector<T>('#' + id)!
   const editor = node<HTMLFormElement>('model-editor')
   const status = node('model-status')
@@ -73,7 +75,7 @@ export function createModelsView(
 
   function announce(value: string, target = status) {
     target.hidden = !value
-    target.textContent = value
+    bindText(target, value)
   }
 
   function beforeUnload(event: BeforeUnloadEvent) {
@@ -107,11 +109,12 @@ export function createModelsView(
     renderSaved()
   }
 
-  function button(label: string, action: () => void) {
+  function button(label: string, action: () => void, userLabel = false) {
     const element = document.createElement('button')
     element.type = 'button'
     element.className = 'planet-action'
-    element.textContent = label
+    if (userLabel) element.textContent = label
+    else bindText(element, label)
     element.onclick = action
     return element
   }
@@ -134,8 +137,8 @@ export function createModelsView(
         button('Открыть', () => { if (replace(entry.model, entry.id)) { clearHash(); run() } }),
         button('Редактировать', () => { if (replace(entry.model, entry.id)) clearHash() }),
         button('Удалить', () => {
-          const warning = id === entry.id && dirty ? ' Несохранённые изменения этой модели будут потеряны.' : ''
-          if (!window.confirm('Удалить «' + entry.model.name + '»?' + warning)) return
+          const warning = id === entry.id && dirty ? ' ' + t('deleteWarning') : ''
+          if (!window.confirm(t('deleteConfirm', { name: entry.model.name }) + warning)) return
           try {
             write(items => items.filter(item => item.id !== entry.id))
             if (id === entry.id) {
@@ -165,7 +168,7 @@ export function createModelsView(
     input.step = 'any'
     input.value = typeof value === 'number' && !Number.isFinite(value) ? '' : String(value)
     caption.htmlFor = input.id
-    caption.textContent = unit ? label + ' · ' + unit : label
+    bindText(caption, () => unit ? translate(label) + ' · ' + translate(unit) : translate(label))
     feedback.id = input.id + '-error'
     feedback.className = 'model-field-error'
     feedback.hidden = true
@@ -185,7 +188,7 @@ export function createModelsView(
   function updateMass() {
     if (!draft) return
     const total = draft.star.mass + draft.planets.reduce((sum, planet) => sum + planet.mass * EARTH_MASS, 0)
-    node('model-mass').textContent = Number.isFinite(total) ? 'Масса системы · ' + massFormat.format(total) + ' M☉' : 'Укажите массы всех тел.'
+    bindText(node('model-mass'), () => Number.isFinite(total) ? t('systemMass') + ' · ' + massFormat.format(total) + ' M☉' : t('allMasses'))
   }
 
   function renderBodyList() {
@@ -196,7 +199,7 @@ export function createModelsView(
         active = index - 1
         renderFields()
         bodies.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus()
-      })
+      }, Boolean(body.name.trim()))
       select.setAttribute('aria-pressed', String(active === index - 1))
       li.append(select)
       return li
@@ -226,7 +229,7 @@ export function createModelsView(
 
     const details = document.createElement('details')
     const heading = document.createElement('summary')
-    heading.textContent = 'Начальная фаза и ориентация'
+    bindText(heading, 'Начальная фаза и ориентация')
     details.open = expanded
     details.append(heading)
     const advanced = document.createElement('div')
@@ -287,7 +290,7 @@ export function createModelsView(
   }
 
   function mayReplace() {
-    return !dirty || window.confirm('Заменить черновик? Несохранённые изменения будут потеряны.')
+    return !dirty || window.confirm(t('discard'))
   }
 
   function clearHash() {
@@ -327,7 +330,13 @@ export function createModelsView(
 
   function run() { withModel(launch) }
 
-  node('model-new').addEventListener('click', () => { if (replace(newModel())) clearHash() }, { signal })
+  node('model-new').addEventListener('click', () => {
+    const model = newModel()
+    model.name = t('newSystem')
+    model.star.name = t('star')
+    model.planets[0].name = t('planet') + ' 1'
+    if (replace(model)) clearHash()
+  }, { signal })
   node('model-import').addEventListener('click', () => file.click(), { signal })
   file.addEventListener('change', async () => {
     const selected = file.files?.[0]
@@ -343,7 +352,9 @@ export function createModelsView(
         draft.planets.findIndex(planet => !Number.isFinite(planet.meanAnomaly)) + '.meanAnomaly'))
       return
     }
-    draft.planets.push(createPlanet(draft.planets))
+    const planet = createPlanet(draft.planets)
+    planet.name = t('planet') + ' ' + (draft.planets.length + 1)
+    draft.planets.push(planet)
     active = draft.planets.length - 1
     markDirty(true)
     renderFields()

@@ -17,10 +17,10 @@ describe('Библиотека небесных тел', () => {
 
   it('включает все предусмотренные тела и не дублирует их при повторе сценария', () => {
     const idsFor = (category: string) => filterCatalog(entries, '', category).map(entry => entry.id).sort()
-    expect(entries).toHaveLength(79)
+    expect(entries).toHaveLength(81)
     expect(new Set(idsFor('all')).size).toBe(entries.length)
-    expect(idsFor('star')).toEqual(['barnard', 'hd-219134', 'kepler-11', 'proxima-centauri', 'sirius-a', 'sirius-b', 'sun', 'trappist-1', 'vega', 'wolf-359'])
-    expect(idsFor('exoplanet')).toHaveLength(18)
+    expect(idsFor('star')).toEqual(['51-pegasi', 'barnard', 'hd-219134', 'kepler-11', 'proxima-centauri', 'sirius-a', 'sirius-b', 'sun', 'trappist-1', 'vega', 'wolf-359'])
+    expect(idsFor('exoplanet')).toHaveLength(19)
     expect(idsFor('multiple-star')).toEqual(['alpha-centauri', 'sirius'])
     expect(idsFor('nebula')).toHaveLength(2)
     expect(idsFor('cluster')).toHaveLength(2)

@@ -1,3 +1,4 @@
+import { bindAttribute, bindMarkup, bindText, getLocale, localeChanges, numberFormat, registerCatalogueNames, setLocale, t, translate } from './i18n'
 import type { ObjectSpec, Scenario } from './data'
 import type { CustomModel } from './custom-model'
 import { createModelsView } from './models-view'
@@ -46,10 +47,12 @@ const displays: { key: keyof Layers, title: string, icon: Icon }[] = [
   { key: 'effects', title: 'Свечение и туманности', icon: 'effects' },
 ]
 
-export type LabView = 'galaxy' | 'simulation' | 'library' | 'models' | 'compare'
+export type LabView = 'galaxy' | 'simulation' | 'library' | 'models' | 'compare' | 'education'
 
 interface Actions {
   scenario: (id: string) => void
+  exploreLesson: (scenario: Scenario) => void
+  hasSimulation: () => boolean
   launchModel: (model: CustomModel) => void
   select: (id: string) => void
   focus: () => void
@@ -83,7 +86,8 @@ function referenceContent({ profile }: CatalogEntry) {
     description ? `<details><summary>${title}</summary><p>${description}</p></details>` : ''
   const sources = [...profile.references, ...(profile.imagery ?? [])]
   return `
-      <details open><summary>Обзор</summary><p>${profile.overview}</p></details>
+      <p class="article-language" lang="en">Article in Russian</p>
+      <details open><summary>Обзор</summary><p lang="ru">${profile.overview}</p></details>
       <details><summary>Характеристики</summary>
         <dl class="planet-values">${profile.properties.map(([label, value]) =>
           '<div><dt>' + label + '</dt><dd>' + value + '</dd></div>').join('')}</dl>
@@ -101,14 +105,15 @@ function referenceContent({ profile }: CatalogEntry) {
 }
 
 const stars = (kind: ObjectSpec['appearance']['kind']) => kind === 'star'
-const format = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 })
-const precise = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 3, minimumFractionDigits: 3 })
-const scientificFormat = new Intl.NumberFormat('ru-RU', { notation: 'scientific', maximumFractionDigits: 3, minimumFractionDigits: 3 })
+const format = numberFormat({ maximumFractionDigits: 0 })
+const precise = numberFormat({ maximumFractionDigits: 3, minimumFractionDigits: 3 })
+const scientificFormat = numberFormat({ notation: 'scientific', maximumFractionDigits: 3, minimumFractionDigits: 3 })
 const scientific = (value: number) => scientificFormat.format(value).replace('E', ' × 10')
 const magnitude = (v: number[]) => Math.hypot(v[0], v[1], v[2])
 const coordinate = (value: number) => precise.format(Math.abs(value) < 0.0005 ? 0 : value)
 
 export function createUI(root: HTMLElement, scenarios: Scenario[], entries: CatalogEntry[], actions: Actions) {
+  registerCatalogueNames(entries)
   const scenarioIcons: Record<string, Icon> = { solar: 'sun', binary: 'binary', sandbox: 'sandbox' }
   const satelliteSystems = scenarios.filter(scenario => scenario.kind === 'satellites')
   const scenarioButtonsFor = (items: readonly Scenario[]) => items.map(scenario => `
@@ -135,7 +140,9 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
           <button class="planet-action" id="nav-simulation" type="button" hidden>Система</button>
           <button class="planet-action" id="nav-library" type="button">Библиотека</button>
           <button class="planet-action" id="nav-models" type="button">Мои системы</button>
+          <button class="planet-action" id="nav-education" type="button">Уроки</button>
         </nav>
+        <button type="button" class="planet-action locale-choice" id="locale-choice"></button>
       </header>
 
       <main class="workspace" id="workspace" aria-label="Орбитальная симуляция">
@@ -269,7 +276,8 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
             <div class="object-heading" id="object-heading">
               <div><p class="object-type" id="object-type"></p><h3 id="object-name"></h3></div>
             </div>
-            <p id="profile-overview" class="profile-overview" hidden></p>
+            <p class="article-language inspector-language" lang="en">Article in Russian</p>
+            <p lang="ru" id="profile-overview" class="profile-overview" hidden></p>
             <dl id="object-key-values" class="properties"></dl>
             <div class="object-actions">
               <button type="button" class="focus-button" id="focus">${icon('focus', 16)} Навести камеру</button>
@@ -307,10 +315,12 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
       </main>
 
       <main class="library laboratory-tool" id="models" aria-labelledby="models-title" hidden></main>
+      <main class="library laboratory-tool" id="education" aria-labelledby="education-title" hidden></main>
       <main class="library laboratory-tool" id="compare" aria-labelledby="compare-title" hidden></main>
       <footer class="body-selector" id="body-selector" aria-label="Небесные тела"></footer>
     </div>`
 
+  bindMarkup(root)
   function node<T extends HTMLElement = HTMLElement>(id: string) {
     const result = root.querySelector<T>('#' + id)
     if (!result) throw new Error('Missing UI element: ' + id)
@@ -324,6 +334,16 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
   const navSimulation = node<HTMLButtonElement>('nav-simulation')
   const navLibrary = node<HTMLButtonElement>('nav-library')
   const navModels = node<HTMLButtonElement>('nav-models')
+  const education = node('education')
+  const navEducation = node('nav-education')
+  let educationRequest = 0
+  async function showEducation(focus: boolean) {
+    const request = ++educationRequest
+    const { mountEducation } = await import('./education')
+    if (request !== educationRequest || education.hidden || signal.aborted) return
+    mountEducation(education, atlas3D ? actions.exploreLesson : undefined)
+    if (focus) education.querySelector<HTMLElement>('#education-title')?.focus({ preventScroll: true })
+  }
   const modelsElement = node('models')
   const compareElement = node('compare')
   const modelSimulationError = node('model-simulation-error')
@@ -356,8 +376,8 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
     button.dataset.kind = point.category
     button.hidden = true
     button.innerHTML = '<span aria-hidden="true"></span><strong></strong>'
-    button.querySelector('strong')!.textContent = point.name
-    button.setAttribute('aria-label', point.name)
+    bindText(button.querySelector('strong')!, point.name)
+    bindAttribute(button, 'aria-label', point.name)
     node('atlas-markers').append(button)
     return { point, button }
   })
@@ -404,6 +424,13 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
   const scenarioDescription = node('scenario-description')
   const coordinateUnits = node('coordinate-units')
   let activeScenario = scenarios[0]
+  for (const button of scenarioButtons) {
+    const item = scenarios.find(item => item.id === button.dataset.scenario)
+    if (item?.kind === 'satellites' && item.objects.length > 2) {
+      const count = item.objects.length - 1
+      bindText(button.querySelector('small')!, () => t(count === 4 ? 'satelliteCount' : 'satelliteMany', { count }))
+    }
+  }
   const layerInputs = root.querySelectorAll<HTMLInputElement>('[data-layer]')
   const layers: Layers = { orbits: true, trails: true, labels: true, effects: true }
 
@@ -419,13 +446,24 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
   let explorerError = ''
   let selectedSpec: ObjectSpec | undefined
   let libraryOpen = false
-  let hasOpenedSystem = false
   const entriesById = new Map(entries.map(entry => [entry.id, entry]))
   const library = createLibrary(libraryElement, entries, actions.openCatalogEntry, signal)
   const models = createModelsView(modelsElement, actions.launchModel, signal)
   const comparison = createCompareView(compareElement, entries, models.saved, () => actions.navigate('library'), signal)
   for (const button of libraryElement.querySelectorAll('[data-compare]'))
     button.addEventListener('click', () => actions.navigate('compare'), { signal })
+  const language = node('locale-choice')
+  function showLanguage() {
+    language.textContent = getLocale() === 'ru' ? 'EN' : 'RU'
+    language.lang = getLocale() === 'ru' ? 'en' : 'ru'
+    language.setAttribute('aria-label', getLocale() === 'ru' ? 'Switch to English' : 'Переключить на русский')
+  }
+  showLanguage()
+  language.addEventListener('click', () => setLocale(getLocale() === 'ru' ? 'en' : 'ru'), { signal })
+  localeChanges.addEventListener('change', () => {
+    showLanguage()
+    if (!education.hidden) void showEducation(false)
+  }, { signal })
   const pointIds = new Set(atlasMarkers.map(({ point }) => point.id))
   const atlasEntries = entries.filter(entry => pointIds.has(entry.id))
   let atlasSelection = ''
@@ -444,23 +482,23 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
       atlasDetail.hidden = true
     }
     const count = points.length + Number(showSun)
-    node('atlas-count').textContent = count ? `Найдено: ${count}` : 'Объекты в этом слое не найдены'
+    bindText(node('atlas-count'), () => count ? t('results', { count }) : t('atlasNone'))
     atlasResults.replaceChildren(...points.map(point => {
       const button = document.createElement('button')
       button.type = 'button'
       button.className = 'scenario atlas-result'
       button.dataset.kind = point.category
-      button.textContent = point.name
+      bindText(button, point.name)
       button.setAttribute('aria-pressed', String(atlasSelection === point.id))
       button.onclick = () => selectAtlas(point, true)
       return button
     }))
     nearbyButton.setAttribute('aria-pressed', String(nearby))
     for (const { point, button } of atlasMarkers) button.setAttribute('aria-pressed', String(atlasSelection === point.id))
-    node('galaxy-title').textContent = nearby ? 'Окрестности Солнца' : 'Млечный Путь'
-    node('atlas-map-note').textContent = nearby
+    bindText(node('galaxy-title'), nearby ? 'Окрестности Солнца' : 'Млечный Путь')
+    bindText(node('atlas-map-note'), nearby
       ? 'Кольца на расстоянии 5, 10, 20 и 30 пк от Солнца'
-      : 'Модель Галактики • положения объектов по каталогам'
+      : 'Модель Галактики • положения объектов по каталогам')
     actions.atlas([...(showSun ? ['solar'] : []), ...points.map(point => point.id)], atlasSelection, nearby, focus)
   }
 
@@ -472,21 +510,28 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
     for (const button of [galaxySelect, galaxyMarker]) button.setAttribute('aria-expanded', 'false')
     if (focus && Math.hypot(...point.local) <= nearbyRadius && atlas3D) nearby = true
     const title = document.createElement('h3')
-    title.textContent = entry.name
+    bindText(title, entry.name)
     const description = document.createElement('p')
-    description.textContent = `${entry.classification} · ${entry.profile.properties[1][1]}`
+    const object = atlasObjects.find(object => object.id === point.id)
+    bindText(description, () => {
+      if (!object) return translate(entry.classification)
+      const distance = object.coordinates[2]
+      const pc = distance.toLocaleString(getLocale(), { maximumSignificantDigits: 7 })
+      const ly = Math.round(distance * 3.26156).toLocaleString(getLocale())
+      return translate(entry.classification) + ' · ' + t('atlasDistance', { pc, ly })
+    })
     const article = document.createElement('button')
     article.type = 'button'
     article.className = 'planet-action'
-    article.textContent = 'Читать статью'
+    bindText(article, 'Читать статью')
     article.onclick = () => actions.openCatalogEntry(entry, 'reference')
     atlasDetail.replaceChildren(title, description, article)
-    const systemId = atlasObjects.find(object => object.id === point.id)?.systemId
+    const systemId = object?.systemId
     if (systemId) {
       const system = document.createElement('button')
       system.type = 'button'
       system.className = 'focus-button'
-      system.textContent = 'Открыть модель'
+      bindText(system, 'Открыть модель')
       system.disabled = !atlas3D
       system.onclick = () => {
         if (entry.scene && point.hostId) actions.openCatalogEntry(entry, 'show')
@@ -543,6 +588,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
   }, { signal })
   navSimulation.addEventListener('click', () => actions.navigate('simulation'), { signal })
   navLibrary.addEventListener('click', () => actions.navigate('library'), { signal })
+  navEducation.addEventListener('click', () => actions.navigate('education'), { signal })
   navModels.addEventListener('click', () => actions.navigate('models'), { signal })
 
   function showSettings(open: boolean) {
@@ -555,6 +601,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
     if (open && selectedId && displayedMedia !== selectedId) {
       const entry = entriesById.get(selectedId)
       inspectorMedia.innerHTML = entry ? objectFigure(entry) : ''
+      bindMarkup(inspectorMedia)
       displayedMedia = selectedId
     }
   }
@@ -584,8 +631,8 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
   function updateExploreButton() {
     explore.hidden = !selectedSpec?.detail?.surfaceMap || explorerState !== 'overview'
     const canRetry = !explore.hidden && Boolean(explorerError)
-    exploreLabel.textContent = canRetry ? 'Повторить загрузку' : 'Открыть глобус'
-    planetEntryError.textContent = canRetry ? explorerError : ''
+    bindText(exploreLabel, canRetry ? 'Повторить загрузку' : 'Открыть глобус')
+    bindText(planetEntryError, canRetry ? explorerError : '')
     planetEntryError.hidden = !canRetry
   }
   for (const button of scenarioButtons) {
@@ -618,7 +665,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
   panToggle.addEventListener('click', () => {
     const enabled = panToggle.getAttribute('aria-pressed') !== 'true'
     panToggle.setAttribute('aria-pressed', String(enabled))
-    panToggle.textContent = enabled ? 'Вращать камеру' : 'Перемещать камеру'
+    bindText(panToggle, enabled ? 'Вращать камеру' : 'Перемещать камеру')
     actions.toggleTouchPan(enabled)
   }, { signal })
   explore.addEventListener('click', () => actions.explore(selectedId), { signal })
@@ -660,7 +707,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
     viewport, labels, galaxyMarker, atlasMarkers, models,
     modelError(message: string) {
       modelSimulationError.hidden = !message
-      modelSimulationError.textContent = message
+      bindText(modelSimulationError, message)
       models.reportSimulationError(message)
     },
     navigate(view: LabView, focusTarget?: 'navigation' | 'restore' | 'scene') {
@@ -670,7 +717,9 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
       nav.hidden = false
       root.dataset.view = view
       const galaxyOpen = view === 'galaxy'
-      const toolOpen = view === 'models' || view === 'compare'
+      const toolOpen = view === 'models' || view === 'compare' || view === 'education'
+      education.hidden = view !== 'education'
+      if (!education.hidden) void showEducation(Boolean(focusTarget))
       modelsElement.hidden = view !== 'models'
       compareElement.hidden = view !== 'compare'
       if (view === 'compare') comparison.refresh()
@@ -678,22 +727,21 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
       bodySelector.hidden = view !== 'simulation'
       libraryElement.hidden = !libraryOpen
       galaxyPanel.hidden = galaxyOverlay.hidden = !galaxyOpen
-      if (view === 'simulation') hasOpenedSystem = true
-      navSimulation.hidden = galaxyOpen || !hasOpenedSystem
+      navSimulation.hidden = galaxyOpen || (view !== 'simulation' && !actions.hasSimulation())
       viewport.tabIndex = galaxyOpen ? 0 : -1
       viewport.setAttribute('aria-labelledby', galaxyOpen ? 'galaxy-title' : 'view-title')
-      workspace.setAttribute('aria-label', galaxyOpen ? 'Галактический обзор' : 'Орбитальная симуляция')
+      bindAttribute(workspace, 'aria-label', galaxyOpen ? 'Галактический обзор' : 'Орбитальная симуляция')
       if (galaxyOpen) viewport.setAttribute('aria-describedby', 'galaxy-key-help')
       else viewport.removeAttribute('aria-describedby')
-      const current = libraryOpen || view === 'compare' ? navLibrary : view === 'models' ? navModels : galaxyOpen ? navGalaxy : navSimulation
-      for (const button of [navLibrary, navGalaxy, navSimulation, navModels]) button.removeAttribute('aria-current')
+      const current = view === 'education' ? navEducation : libraryOpen || view === 'compare' ? navLibrary : view === 'models' ? navModels : galaxyOpen ? navGalaxy : navSimulation
+      for (const button of [navLibrary, navGalaxy, navSimulation, navModels, navEducation]) button.removeAttribute('aria-current')
       current.setAttribute('aria-current', 'page')
       skip.href = libraryOpen ? '#library' : galaxyOpen ? '#viewport' : '#body-selector'
-      skip.textContent = libraryOpen ? 'Перейти к библиотеке' : galaxyOpen ? 'Перейти к карте галактики' : 'Перейти к выбору небесных тел'
+      bindText(skip, libraryOpen ? 'Перейти к библиотеке' : galaxyOpen ? 'Перейти к карте галактики' : 'Перейти к выбору небесных тел')
       if (toolOpen) {
         skip.href = '#' + view + '-title'
-        skip.textContent = view === 'models' ? 'Перейти к моделям' : 'Перейти к сравнению'
-        if (focusTarget) node(view + '-title').focus({ preventScroll: true })
+        bindText(skip, view === 'education' ? 'Перейти к урокам' : view === 'models' ? 'Перейти к моделям' : 'Перейти к сравнению')
+        if (focusTarget && view !== 'education') node(view + '-title').focus({ preventScroll: true })
       } else if (focusTarget && libraryOpen) library.focus(focusTarget === 'restore')
       else if (focusTarget === 'navigation') current.focus({ preventScroll: true })
       else if (focusTarget === 'scene') {
@@ -711,30 +759,34 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
       navLibrary.removeAttribute('aria-current')
       navSimulation.removeAttribute('aria-current')
       navGalaxy.removeAttribute('aria-current')
+      education.hidden = true
+      navEducation.removeAttribute('aria-current')
       navModels.removeAttribute('aria-current')
       referenceSections.innerHTML = articleContent(entry, { titleId: 'object-explorer-title' })
-      referenceBackLabel.textContent = fromLibrary ? 'К библиотеке' : galaxyPanel.hidden ? 'К системе' : 'К атласу'
+      bindMarkup(referenceSections)
+      bindText(referenceBackLabel, fromLibrary ? 'К библиотеке' : galaxyPanel.hidden ? 'К системе' : 'К атласу')
       skip.href = '#object-explorer-title'
-      skip.textContent = 'Перейти к справке'
+      bindText(skip, 'Перейти к справке')
       node('object-explorer-title').focus({ preventScroll: true })
     },
     libraryError: library.error,
     playback(paused: boolean) {
       playback.setAttribute('aria-pressed', String(paused))
-      playback.setAttribute('aria-label', paused ? 'Продолжить движение тел' : 'Остановить движение тел')
+      bindAttribute(playback, 'aria-label', paused ? 'Продолжить движение тел' : 'Остановить движение тел')
       playback.innerHTML = paused ? `${icon('play', 15)} Продолжить` : `${icon('pause', 15)} Пауза`
+      bindMarkup(playback)
     },
     scenario(scenario: Scenario) {
       activeScenario = scenario
       modelSimulationError.hidden = true
       const satellites = scenario.kind === 'satellites'
-      coordinateUnits.textContent = satellites ? 'км' : 'а.е.'
+      bindText(coordinateUnits, satellites ? 'км' : 'а.е.')
       solarBack.hidden = !satellites
       galaxyBack.hidden = satellites
       scenarioDescription.hidden = scenario.kind === undefined
-      scenarioDescription.textContent = scenario.description
-      topSystem.textContent = scenario.name
-      viewTitle.textContent = scenario.name
+      bindText(scenarioDescription, () => scenario.kind === 'stellar' && getLocale() === 'en' ? t('reconstructed') : translate(scenario.description))
+      bindText(topSystem, () => scenario.kind === 'custom' ? scenario.name : translate(scenario.name))
+      bindText(viewTitle, () => scenario.kind === 'custom' ? scenario.name : translate(scenario.name))
       viewTitle.classList.toggle('custom-scenario-title', scenario.kind === 'custom')
       viewTitle.title = scenario.kind === 'custom' ? scenario.name : ''
       node('atlas-model-label').hidden = scenario.kind !== 'stellar'
@@ -749,6 +801,12 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
           <span>${escapeMarkup(spec.profile.name)}</span>
         </button>`
       }).join('')
+      for (const [index, button] of [...bodySelector.querySelectorAll('button')].entries()) {
+        const name = scenario.objects[index].profile.name
+        const bodyName = () => scenario.kind === 'custom' ? name : translate(name)
+        bindAttribute(button, 'aria-label', () => t('selectBody', { name: bodyName() }))
+        bindText(button.lastElementChild!, bodyName)
+      }
     },
     selected(spec: ObjectSpec, reveal: boolean) {
       if (selectedId !== spec.id) explorerError = ''
@@ -766,18 +824,20 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
       for (const button of bodySelector.querySelectorAll<HTMLButtonElement>('[data-body]')) {
         button.setAttribute('aria-pressed', String(button.dataset.body === spec.id))
       }
+      bindMarkup(planetPanel)
       const { profile } = spec
-      objectType.textContent = profile.classification
-      objectName.textContent = profile.name
-      inspectLabel.textContent = profile.name
+      bindText(objectType, profile.classification)
+      bindText(objectName, () => activeScenario.kind === 'custom' ? profile.name : translate(profile.name))
+      bindText(inspectLabel, () => activeScenario.kind === 'custom' ? profile.name : translate(profile.name))
       profileOverview.textContent = entry?.profile.overview ?? profile.overview ?? ''
       profileOverview.hidden = !profileOverview.textContent
       objectValues.innerHTML = (entry?.profile.properties ?? []).slice(0, 3).map(([key, value]) =>
         `<div><dt>${key}</dt><dd>${value}</dd></div>`).join('')
       if (reveal && compact.matches) showSettings(false)
       if (reveal || !inspector.hidden) showInspector(true)
-      mass.textContent = scientific(spec.mass)
-      radius.textContent = profile.radiusKm > 0 ? format.format(profile.radiusKm) : '—'
+      bindMarkup(objectValues)
+      bindText(mass, () => scientific(spec.mass))
+      bindText(radius, () => profile.radiusKm > 0 ? format.format(profile.radiusKm) : '—')
     },
     readings(body: Body) {
       speed.textContent = precise.format(magnitude(body.velocity) * 4.74047)
@@ -796,11 +856,11 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
       const qualityHadFocus = document.activeElement === planetQuality
       explorerState = state
       explorerError = errorMessage
-      planetViewTitle.textContent = selectedSpec ? 'Исследование: ' + selectedSpec.profile.name : 'Исследование планеты'
+      bindText(planetViewTitle, () => selectedSpec ? t('exploring', { name: translate(selectedSpec.profile.name) }) : t('planetExplorer'))
       const active = state !== 'overview'
       nav.hidden = active
       skip.href = active ? '#viewport' : '#body-selector'
-      skip.textContent = active ? 'Перейти к сцене планеты' : 'Перейти к выбору небесных тел'
+      bindText(skip, active ? 'Перейти к сцене планеты' : 'Перейти к выбору небесных тел')
       const panelVisible = state === 'exploring' && panelOpen
       root.dataset.planetState = state
       root.dataset.planet = selectedId
@@ -815,14 +875,13 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
       planetToggle.hidden = state !== 'exploring'
       planetToggle.setAttribute('aria-expanded', String(panelVisible))
       planetBack.setAttribute('aria-disabled', String(state === 'exiting'))
-      planetBackLabel.textContent = fromLibrary ? 'К библиотеке' : 'К системе'
+      bindText(planetBackLabel, fromLibrary ? 'К библиотеке' : 'К системе')
       planetQuality.hidden = state !== 'exploring' || quality === 'unavailable' || quality === 'high'
       if (planetQuality.hidden && qualityHadFocus && state === 'exploring') planetToggle.focus({ preventScroll: true })
       planetQuality.setAttribute('aria-disabled', String(quality === 'loading'))
-      planetQuality.textContent = quality === 'loading' ? 'Загрузка 4K…' : 'Загрузить поверхность 4K'
+      bindText(planetQuality, quality === 'loading' ? 'Загрузка 4K…' : 'Загрузить поверхность 4K')
       const planet = selectedSpec?.profile.name ?? 'планеты'
-      planetStatus.textContent = errorMessage
-        || (state === 'entering' ? `Подготовка обзора: ${planet}…` : state === 'exiting' ? 'Возвращаемся к предыдущему разделу…' : '')
+      bindText(planetStatus, () => translate(errorMessage) || (state === 'entering' ? t('prepare', { name: translate(planet) }) : state === 'exiting' ? t('returning') : ''))
       planetStatus.hidden = !active || !planetStatus.textContent
       updateExploreButton()
       if (previous === 'overview' && active) {
@@ -841,13 +900,15 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
     },
     sceneError(message: string) {
       error.innerHTML = '<div>' + icon('info', 23) + '<strong>3D-сцена недоступна</strong><p></p></div>'
-      error.querySelector('p')!.textContent = message
+      bindMarkup(error)
+      bindText(error.querySelector('p')!, message)
       error.hidden = false
       focus.disabled = true
       overview.disabled = true
       explore.disabled = true
       galaxyMarker.hidden = true
       atlas3D = false
+      if (!education.hidden) void showEducation(false)
       nearbyButton.disabled = true
       for (const { button } of atlasMarkers) button.hidden = true
       for (const button of [galaxyOverview, galaxyLocate, ...galaxyLaunches]) button.disabled = true

@@ -2,7 +2,7 @@
 
 [Русский](README.md) · [English](README.en.md)
 
-Universe Lab is an interactive Russian-language space encyclopedia. It brings together an orbital simulation, a catalog of celestial bodies, and 3D planet exploration.
+Universe Lab is an interactive space encyclopedia with lessons in English and Russian. It brings together an orbital simulation, a catalog of celestial bodies, and 3D planet exploration.
 
 [Open Universe Lab](https://patrolraven.github.io/universe-lab/)
 
@@ -19,9 +19,17 @@ Universe Lab is an interactive Russian-language space encyclopedia. It brings to
 
 Reference data and source links are included in the articles. Image credits for the encyclopedia and globe maps are listed in [object image sources](public/objects/SOURCES.md), [planet map sources](public/planets/SOURCES.md), and [Earth map sources](public/earth/SOURCES.md). Scene distances are adjusted for clarity. The simulation is not intended for ephemeris calculations.
 
+## Lessons
+
+Change a planet’s orbit, investigate the barycenter, follow Galileo’s observations of Jupiter’s moons, or sample the radial velocity of 51 Pegasi. The graph and data table share samples from an independent simulation. The experiments and assessments work without WebGL. With WebGL, you can also explore a lesson model in 3D and return to the lesson.
+
+Completed lessons are stored in the current browser. If storage is unavailable or the stored record is unreadable or from a newer version, progress is kept in memory for the session. Saved models and lesson progress use separate storage keys.
+
 ## Star atlas
 
-The atlas contains 35 entries. Search accepts Russian and international names. Select an object layer or open the region within 30 pc of the Sun. Exoplanets appear on the overview map at the position of their host star. “Open model” is available for Sirius, Proxima Centauri, TRAPPIST-1, Kepler-11, and HD 219134.
+Open Comparison from the library to compare celestial bodies or star systems. Planet counts refer to bodies included in each model. Exoplanet masses, radii and periods include published uncertainties where catalogued. A ≥ sign marks a lower bound. “No data” marks a missing measurement.
+
+Search accepts Russian and international names. Select an object layer or open the region within 30 pc of the Sun. Exoplanets appear on the overview map at the position of their host star. “Open model” is available for Sirius, Proxima Centauri, TRAPPIST-1, Kepler-11, HD 219134, and 51 Pegasi.
 
 Positions are calculated from ICRS coordinates and distance estimates. Sources and parameters are listed in the catalog articles. Periods in the articles come from publications or catalogs. Simulations use published orbital parameters and illustrative initial positions for the bodies, so they are not intended for ephemeris calculations.
 

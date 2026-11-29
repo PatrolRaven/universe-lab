@@ -807,3 +807,13 @@ svg { flex-shrink: 0; vertical-align: middle; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+.article-language { font-size: .82rem; color: var(--muted); }
+html[lang="ru"] .article-language, .inspector-language:has(+ [hidden]) { display: none; }
+.locale-choice { min-width: 38px; padding-inline: 6px; }
+@media (max-width: 540px) {
+  .topbar { flex-wrap: wrap; height: auto; }
+  .brand { margin-right: auto; }
+  .locale-choice { order: 1; }
+  .main-nav { order: 2; width: 100%; flex-wrap: wrap; justify-content: space-between; }
+}

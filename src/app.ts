@@ -31,6 +31,7 @@ interface ScenarioState {
   camera?: CameraState
 }
 let libraryLaunch: { scenario: Scenario; state: ScenarioState } | undefined
+let lessonReturn: { scenario: Scenario; state: ScenarioState; wasLoaded: boolean } | undefined
 const visited = new Map<string, ScenarioState>()
 let loaded = false
 let sceneFade: Animation | undefined
@@ -42,6 +43,13 @@ const entries = catalogEntries(localScenarios)
 const availableScenarios = [...localScenarios, ...atlasScenarios]
 const ui = createUI(document.querySelector('#app')!, localScenarios, entries, {
   launchModel,
+  hasSimulation: () => loaded,
+  exploreLesson: preset => {
+    if (!scene) return
+    lessonReturn = { scenario, state: captureScenario(), wasLoaded: loaded }
+    navigate('simulation', 'scene')
+    load(preset)
+  },
   scenario: id => {
     const next = availableScenarios.find(item => item.id === id)
     if (next && next !== scenario) openScenario(next)
@@ -104,6 +112,7 @@ function navigate(next: typeof view, focusTarget: 'navigation' | 'restore' | 'sc
     return
   }
   reference = undefined
+  if (view === 'simulation' && lessonReturn) restoreFromLesson()
   const previous = view
   view = next
   ui.navigate(next, focusTarget)
@@ -212,7 +221,7 @@ function restoreScenario(state: ScenarioState) {
 }
 
 function load(next: Scenario, state?: ScenarioState) {
-  if (loaded && scenario.kind !== 'custom') visited.set(scenario.id, captureScenario())
+  if (loaded && !lessonReturn && scenario.kind !== 'custom') visited.set(scenario.id, captureScenario())
   scenario = next
   simulation = state?.simulation ?? new Simulation(next.objects, next.stepSize, undefined, next.softening)
   loaded = true
@@ -225,7 +234,16 @@ function load(next: Scenario, state?: ScenarioState) {
   }
 }
 
+function restoreFromLesson() {
+  if (!lessonReturn) return
+  const previous = lessonReturn
+  load(previous.scenario, previous.state)
+  loaded = previous.wasLoaded
+  lessonReturn = undefined
+}
+
 function openScenario(next: Scenario) {
+  restoreFromLesson()
   if (loaded && next === scenario) return
   load(next, visited.get(next.id))
 }

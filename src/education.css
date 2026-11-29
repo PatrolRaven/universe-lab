@@ -1,0 +1,24 @@
+.edu-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 24px; }
+.edu-nav button { white-space: normal; text-align: start; min-height: 44px; }
+.edu-nav [aria-pressed="true"] { background: #1b3647; border-color: #65c6df; }
+.edu-nav small { display: inline-block; color: #a7e6dc; }
+.edu-lesson { max-width: 78ch; line-height: 1.55; }
+.edu-observation { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; background: #101e2b; border: 1px solid var(--edge); padding: 16px; border-radius: 8px; margin: 18px 0; }
+.edu-observation output { display: block; font-variant-numeric: tabular-nums; font-size: 1.22rem; }
+.edu-observation output span { display: block; font-size: 1rem; }
+.edu-lesson fieldset { display: grid; border: 0; margin: 24px 0 12px; padding: 0; }
+.edu-lesson legend { font-weight: 600; margin-bottom: 8px; }
+.edu-lesson fieldset label { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.edu-lesson input[type="radio"] { width: 18px; height: 18px; flex: none; }
+.edu-figure { margin: 16px 0; font-variant-numeric: tabular-nums; }
+.edu-figure svg { width: 100%; max-height: 260px; background: #101e2b; }
+.edu-axis { display: flex; justify-content: space-between; font-size: .87rem; }
+.edu-data { margin-bottom: 16px; }
+.edu-data summary { cursor: pointer; padding: 8px 0; }
+.edu-data table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.edu-data th, .edu-data td { text-align: start; padding: 4px 8px; border-bottom: 1px solid var(--edge); }
+.edu-feedback { color: #c0edf8; }
+@media (max-width: 540px) {
+  .edu-observation { grid-template-columns: 1fr; }
+  .edu-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

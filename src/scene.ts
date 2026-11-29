@@ -1,4 +1,5 @@
-﻿import * as THREE from 'three'
+import { bindText, translate } from './i18n'
+import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { ObjectSpec, Scenario } from './data'
 import { Simulation, type Vector } from './physics'
@@ -209,10 +210,10 @@ export class SpaceScene {
     this.resize()
   }
 
-  private createObject(spec: ObjectSpec, path: Float32Array, solar: boolean) {
+  private createObject(spec: ObjectSpec, path: Float32Array, scenario: Scenario) {
     const group = new THREE.Group()
     const { appearance } = spec
-    const radius = solar ? solarRadius[spec.id] ?? appearance.size : appearance.size
+    const radius = scenario.id === 'solar' ? solarRadius[spec.id] ?? appearance.size : appearance.size
     const surface = new THREE.Mesh(this.sphere, surfaceMaterial(appearance, this.lightPositions, this.lightColors))
     surface.name = spec.id
     surface.scale.setScalar(radius)
@@ -258,10 +259,15 @@ export class SpaceScene {
     label.type = 'button'
     label.className = 'object-label'
     label.dataset.object = spec.id
-    label.textContent = spec.profile.name
+
     this.labels.append(label)
     this.contents.add(group, orbit, trail)
     const labelBox = { x: 0, y: 0, width: spec.profile.name.length * 6.1 + 14, visible: false }
+    bindText(label, () => {
+      const name = scenario.kind === 'custom' ? spec.profile.name : translate(spec.profile.name)
+      labelBox.width = name.length * 6.1 + 14
+      return name
+    })
     const disc = { x: 0, y: 0, radius: 0 }
     return { spec, radius, group, surface, light, halo, orbit, trail, history, trailHistory, addHistoryRange, label, labelBox, disc }
   }
@@ -314,7 +320,7 @@ export class SpaceScene {
       disposeTree(this.contents, this.sharedGeometries)
       this.contents.clear()
       this.labels.replaceChildren()
-      this.visuals = scenario.objects.map((spec, i) => this.createObject(spec, paths[i], scenario.id === 'solar'))
+      this.visuals = scenario.objects.map((spec, i) => this.createObject(spec, paths[i], scenario))
       this.labelOrder = [...this.visuals]
       this.meshes = this.visuals.map(visual => visual.surface)
       this.activeScenario = scenario

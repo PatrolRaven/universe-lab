@@ -1,3 +1,4 @@
+import { bindMarkup, bindText, t, translate } from './i18n'
 import type { ObjectSpec, Scenario } from './data'
 import { explorerProfiles, type ExplorerProfile } from './planet-profiles'
 import { solarCatalog } from './solar-catalog'
@@ -86,7 +87,7 @@ export function catalogEntries(scenarios: readonly Scenario[]): CatalogEntry[] {
 export function filterCatalog(entries: readonly CatalogEntry[], query: string, category: string) {
   const words = normalize(query).split(/\s+/).filter(Boolean)
   return entries.filter(({ name, englishName, classification, category: kind }) => {
-    const text = normalize(`${name} ${englishName} ${classification} ${categoryNames[kind]}`)
+    const text = normalize(`${name} ${englishName} ${classification} ${translate(classification)} ${categoryNames[kind]} ${translate(categoryNames[kind])}`)
     return (category === 'all' || category === kind) && words.every(word => text.includes(word))
   })
 }
@@ -134,6 +135,7 @@ export function createLibrary(element: HTMLElement, entries: CatalogEntry[], ope
       </div>
     </div>`
 
+  bindMarkup(element)
   const search = element.querySelector<HTMLInputElement>('#library-search')!
   const category = element.querySelector<HTMLSelectElement>('#library-category')!
   const results = element.querySelector<HTMLElement>('#library-results')!
@@ -162,6 +164,7 @@ export function createLibrary(element: HTMLElement, entries: CatalogEntry[], ope
       article.innerHTML = selected
         ? articleContent(selected, { actions: true, titleId: 'library-object-title' })
         : '<div class="encyclopedia-empty"><h2 id="library-object-title" tabindex="-1">Объекты не найдены</h2><p>Измените запрос или выберите другую категорию.</p></div>'
+      bindMarkup(article)
       article.setAttribute('aria-labelledby', 'library-object-title')
       reading.scrollTop = 0
     }
@@ -184,14 +187,12 @@ export function createLibrary(element: HTMLElement, entries: CatalogEntry[], ope
     if (!selected || !visible.has(selected.id)) selected = matches[0]
     markSelection()
     reset.hidden = matches.length > 0
-    results.textContent = matches.length
-      ? `Найдено объектов: ${matches.length}`
-      : 'Найдено объектов: 0. Измените запрос или категорию.'
+    bindText(results, () => matches.length ? t('libraryResults', { count: matches.length }) : t('noMatches'))
     renderArticle()
   }
 
   function clearError() {
-    if (failedGlobe) failedGlobe.textContent = 'Открыть глобус'
+    if (failedGlobe) bindText(failedGlobe, 'Открыть глобус')
     failedGlobe = undefined
     error.textContent = ''
     error.hidden = true
@@ -263,8 +264,8 @@ export function createLibrary(element: HTMLElement, entries: CatalogEntry[], ope
       if (actions) actions.after(error)
       else reading.prepend(error)
       failedGlobe = retry && trigger?.dataset.libraryAction === 'globe' ? trigger : undefined
-      if (failedGlobe) failedGlobe.textContent = 'Повторить загрузку глобуса'
-      error.textContent = message
+      if (failedGlobe) bindText(failedGlobe, 'Повторить загрузку глобуса')
+      bindText(error, message)
       error.hidden = false
     },
   }

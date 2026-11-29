@@ -1,3 +1,4 @@
+import { formatReading, planetMeasurements, type PlanetMeasurements } from './scientific-measurements'
 import type { CatalogEntry } from './library'
 import type { ObjectSpec, Scenario } from './data'
 import type { Vector } from './physics'
@@ -27,6 +28,7 @@ export interface AtlasObject {
   overview: string
   sources: readonly Source[]
   properties?: readonly Source[]
+  measurements?: PlanetMeasurements
   systemId?: string
   hostId?: string
 }
@@ -139,24 +141,26 @@ function planetarySystem(host: AtlasObject, solarMass: number, solarRadius: numb
   const companions = planets.map(([letter, days, au, eccentricity, earthMass, earthRadius, minimumMass = radialVelocity]) => {
     const id = host.id + '-' + letter
     const name = host.name + ' ' + letter
-    const englishName = host.englishName.split(' · ')[0] + ' ' + letter
+    const englishName = host.englishName.split(' · ').map(alias => alias + ' ' + letter).join(' · ')
+    const planetSource = nasa(englishName.split(' · ')[0])
+    const measurements = planetMeasurements(host.id, letter, days, earthMass, earthRadius, minimumMass, planetSource[1])
     records.push({
-      id, name, englishName, category: 'exoplanet', classification: 'Подтверждённая экзопланета',
+      id, name, englishName, measurements, category: 'exoplanet', classification: 'Подтверждённая экзопланета',
       hostId: host.id, systemId: host.id, coordinates: host.coordinates,
       overview: `Экзопланета, то есть планета у другой звезды, в системе «${host.name}». ${method}${radialVelocity && earthRadius !== undefined ? ' Она также проходит перед звездой, что позволило оценить её радиус.' : ''}${minimumMass ? ' Без точного наклона орбиты по движению звезды можно оценить нижнюю границу массы планеты.' : ''} На звёздной карте используется положение звезды. ${orbitNote}`,
-      sources: compact ? [nasa(englishName), ...host.sources.slice(1)] : [nasa(englishName)],
+      sources: [planetSource, ...host.sources.slice(1).filter(([, url]) => compact || url === measurements.mass.source)],
       properties: [
-        ['Период по каталогу', format.format(days) + ' сут.'],
+        ['Период по каталогу', formatReading(measurements.period, 'ru') + ' сут.'],
         ['Большая полуось · оценка', format.format(au) + ' а.е.'],
         ['Эксцентриситет · модель каталога', format.format(eccentricity)],
-        [minimumMass ? 'Оценка минимальной массы (m sin i)' : 'Оценка массы', format.format(earthMass) + ' M⊕'],
-        ...(earthRadius === undefined ? [] : [['Оценка радиуса', format.format(earthRadius) + ' R⊕'] as const]),
+        [minimumMass ? 'Оценка минимальной массы (m sin i)' : 'Оценка массы', formatReading(measurements.mass, 'ru') + ' M⊕'],
+        ['Оценка радиуса', formatReading(measurements.radius, 'ru') + (earthRadius === undefined ? '' : ' R⊕')],
       ],
     })
     const body: Omit<ObjectSpec, 'position' | 'velocity' | 'period'> = {
       id, mass: earthMass * 3.00349e-6,
       profile: { name, category: 'planet', classification: 'Подтверждённая экзопланета', radiusKm: earthRadius === undefined ? 0 : Math.round(earthRadius * 6371) },
-      appearance: { kind: 'rock', size: compact ? .003 : .0013, dark: '#39323d', color: '#ab9690', accent: '#d9c8b2' },
+      appearance: { kind: host.id === '51-pegasi' ? 'gas' : 'rock', size: compact ? .003 : .0013, dark: '#39323d', color: '#ab9690', accent: '#d9c8b2' },
     }
     return { body, axis: au, eccentricity }
   })
@@ -207,6 +211,12 @@ function siriusSystem(): Scenario {
 
 export const atlasScenarios = [
   siriusSystem(),
+  planetarySystem({
+    id: '51-pegasi', name: '51 Пегаса', englishName: '51 Peg · 51 Pegasi', category: 'star',
+    classification: 'Звезда солнечного типа', coordinates: [344.36754, 20.76909, 15.4614],
+    overview: 'В 1995 году Мишель Майор и Дидье Кело обнаружили у этой звезды планету по периодическому изменению радиальной скорости. Для иллюстрации метода в модели используются параметры орбиты и минимальная масса из решения Rosenthal и др. (2021).',
+    sources: [nasa('51 Peg'), ['Mayor & Queloz (1995)', 'https://doi.org/10.1038/378355a0']],
+  }, 1.0693, 1.29, [['b', 4.2307969, .05235, .0042, 147]], true),
   planetarySystem({
     id: 'trappist-1', name: 'TRAPPIST-1', englishName: 'TRAPPIST-1', category: 'star',
     classification: 'Ультрахолодный красный карлик', coordinates: [346.6263919, -5.0434618, 12.42988881],
