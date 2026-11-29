@@ -1,4 +1,5 @@
 ﻿import { G, SOFTENING, type BodyInput, type Vector } from './physics'
+import { center } from './orbital-system'
 
 interface Appearance {
   color: string
@@ -56,6 +57,8 @@ export interface Scenario {
   timeScale?: number
   softening?: number
   stepSize?: number
+  trailInterval?: number
+  kind?: 'satellites' | 'stellar'
 }
 
 function star(id: string, name: string, mass: number, radius: number, size: number, color: string): ObjectSpec {
@@ -83,19 +86,6 @@ function orbit(
     velocity: tangent.map((value, axis) => parent.velocity[axis] + speed * value) as Vector,
     period: 2 * Math.PI * distance / speed,
   }
-}
-
-function center(objects: ObjectSpec[]) {
-  const mass = objects.reduce((total, body) => total + body.mass, 0)
-  for (let axis = 0; axis < 3; axis++) {
-    const position = objects.reduce((total, body) => total + body.mass * body.position[axis], 0) / mass
-    const velocity = objects.reduce((total, body) => total + body.mass * body.velocity[axis], 0) / mass
-    for (const body of objects) {
-      body.position[axis] -= position
-      body.velocity[axis] -= velocity
-    }
-  }
-  return objects
 }
 
 const sun = star('sun', 'Солнце', 1, 695700, 0.61, '#ffac39')

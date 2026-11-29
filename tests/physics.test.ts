@@ -1,6 +1,10 @@
 ﻿import { describe, expect, it } from 'vitest'
 import { G, Simulation, STEP, SOFTENING, type BodyInput, type Vector } from '../src/physics'
-import { scenarios } from '../src/data'
+import { scenarios, type Scenario } from '../src/data'
+import { SimulationClock } from '../src/clock'
+import { AU_KM } from '../src/orbital-system'
+import { satelliteScenarios } from '../src/satellite-systems'
+import { atlasScenarios } from '../src/stellar-atlas'
 import { explorerProfiles } from '../src/planet-profiles'
 
 function body(id: string, mass: number, position: Vector, velocity: Vector = [0, 0, 0]): BodyInput {
@@ -306,6 +310,85 @@ describe('preset systems', () => {
     if (dune && ember) {
       expect(minMoonDistance).toBeGreaterThan(0.08)
       expect(maxMoonDistance).toBeLessThan(0.5)
+    }
+  })
+})
+
+describe('Физика новых орбитальных моделей', () => {
+  const models = [...satelliteScenarios, ...atlasScenarios.filter(model => model.trailInterval !== undefined)]
+  const create = (model: Scenario, objects = model.objects) =>
+    new Simulation(objects, model.stepSize, undefined, model.softening)
+
+  function angularMomentum(bodies: readonly BodyInput[]): Vector {
+    const result: Vector = [0, 0, 0]
+    for (const { mass, position: [x, y, z], velocity: [vx, vy, vz] } of bodies) {
+      result[0] += mass * (y * vz - z * vy)
+      result[1] += mass * (z * vx - x * vz)
+      result[2] += mass * (x * vy - y * vx)
+    }
+    return result
+  }
+
+  it.each(models)('сохраняет связанные орбиты и инварианты в $name', model => {
+    const sim = create(model)
+    const [primary, ...companions] = sim.bodies
+    const initialCenter = centerOfMass(sim.bodies)
+    const initialMomentum = Math.hypot(...momentum(sim.bodies))
+    const momentumScale = sim.bodies.reduce((sum, item) => sum + item.mass * Math.hypot(...item.velocity), 0)
+    const initialEnergy = energy(sim)
+    const initialAngularMomentum = angularMomentum(sim.bodies)
+    const axis = Math.max(...companions.map((item, i) => Math.cbrt(model.objects[i + 1].period ** 2 * (primary.mass + item.mass))))
+    const duration = 10 * Math.max(...model.objects.map(item => item.period))
+    let maxEnergyError = 0
+    let maxAngularError = 0
+    let maxCenterDrift = 0
+    let closestPrimaryToCenter = distance(primary.position, initialCenter)
+    let maxRelativeEnergy = -Infinity
+    let furthest = 0
+
+    expect(initialMomentum / momentumScale).toBeLessThan(1e-12)
+    expect(Math.hypot(...initialCenter) / axis).toBeLessThanOrEqual(1e-8)
+    while (sim.elapsed < duration) {
+      sim.step()
+      const center = centerOfMass(sim.bodies)
+      maxEnergyError = Math.max(maxEnergyError, Math.abs(energy(sim) / initialEnergy - 1))
+      maxAngularError = Math.max(maxAngularError, distance(angularMomentum(sim.bodies), initialAngularMomentum) / Math.hypot(...initialAngularMomentum))
+      maxCenterDrift = Math.max(maxCenterDrift, distance(center, initialCenter) / axis)
+      closestPrimaryToCenter = Math.min(closestPrimaryToCenter, distance(primary.position, center))
+      for (const item of companions) {
+        furthest = Math.max(furthest, Math.hypot(...item.position))
+        const relativeSpeed = distance(item.velocity, primary.velocity)
+        maxRelativeEnergy = Math.max(maxRelativeEnergy, relativeSpeed ** 2 / 2 - G * (primary.mass + item.mass) / separation(item, primary))
+      }
+    }
+
+    expect(maxEnergyError).toBeLessThanOrEqual(1e-3)
+    expect(maxAngularError).toBeLessThanOrEqual(1e-8)
+    expect(maxCenterDrift).toBeLessThanOrEqual(1e-8)
+    expect(maxRelativeEnergy).toBeLessThan(0)
+    expect(furthest).toBeLessThan(model.frame)
+    expect(sim.bodies.every(item => [...item.position, ...item.velocity, ...item.acceleration].every(Number.isFinite))).toBe(true)
+    if (model.id === 'pluto-system') expect(closestPrimaryToCenter * AU_KM).toBeGreaterThan(model.objects[0].profile.radiusKm)
+  })
+
+  it.each(models)('считает одинаково при разных частотах кадров и размерах мешей в $name', model => {
+    function run(fps: number, objects = model.objects) {
+      const sim = create(model, objects)
+      const clock = new SimulationClock(0, false, true)
+      for (let frame = 1; frame <= 8 * fps; frame++) {
+        sim.advance(clock.sample(frame * 1000 / fps) * model.timeScale!)
+      }
+      return sim
+    }
+
+    const baseline = run(60)
+    const bigger = model.objects.map(body => ({
+      ...body, appearance: { ...body.appearance, size: body.appearance.size * 10 },
+    }))
+    expect(baseline.elapsed).toBeGreaterThan(0)
+    for (const actual of [run(30), run(120), run(60, bigger)]) {
+      expect(actual.elapsed).toBe(baseline.elapsed)
+      expect(actual.bodies).toEqual(baseline.bodies)
     }
   })
 })

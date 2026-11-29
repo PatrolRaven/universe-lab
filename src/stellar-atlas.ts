@@ -2,6 +2,7 @@ import type { CatalogEntry } from './library'
 import type { ObjectSpec, Scenario } from './data'
 import type { Vector } from './physics'
 import { G } from './physics'
+import { orbitalSystem, orbitingBody } from './orbital-system'
 
 export const atlasKinds = {
   star: 'Звёзды',
@@ -111,7 +112,7 @@ const records: AtlasObject[] = [
     sources: [simbad('Cygnus X-1'), ['Параллакс и масса · Miller-Jones и др.', 'https://doi.org/10.1126/science.abb3363']] },
 ]
 
-type PlanetRow = readonly [letter: string, days: number, au: number, eccentricity: number, earthMass: number, earthRadius?: number]
+type PlanetRow = readonly [letter: string, days: number, au: number, eccentricity: number, earthMass: number, earthRadius?: number, minimumMass?: boolean]
 const trappistPlanets: readonly PlanetRow[] = [
   ['b', 1.510826, .01154, .00622, 1.374, 1.116], ['c', 2.421937, .01580, .00654, 1.308, 1.097],
   ['d', 4.049219, .02227, .00837, .388, .788], ['e', 6.101013, .02925, .00510, .692, .920],
@@ -120,20 +121,20 @@ const trappistPlanets: readonly PlanetRow[] = [
 ]
 const format = new Intl.NumberFormat('ru-RU', { maximumSignificantDigits: 7 })
 
-function planetarySystem(host: AtlasObject, solarMass: number, solarRadius: number, planets: readonly PlanetRow[], minimumMass = false): Scenario {
-  const method = minimumMass ? 'радиальных скоростей' : 'транзитов'
-  const orbitNote = 'Большие полуоси и эксцентриситеты взяты из каталога. Начальные фазы и направления перицентров условны, орбиты показаны в общей плоскости. Размеры и цвета в сцене иллюстративны.'
+function planetarySystem(host: AtlasObject, solarMass: number, solarRadius: number, planets: readonly PlanetRow[], radialVelocity = false, compact = false): Scenario {
+  const method = radialVelocity ? 'радиальных скоростей' : 'транзитов'
+  const orbitNote = 'Большие полуоси и эксцентриситеты взяты из указанных источников. Начальные фазы и направления перицентров условны, орбиты показаны в общей плоскости. Размеры и цвета в сцене иллюстративны.'
   records.push({
     ...host,
     systemId: host.id,
     properties: [['Оценка массы звезды', format.format(solarMass) + ' M☉'], ['Оценка радиуса звезды', format.format(solarRadius) + ' R☉']],
   })
-  const objects: ObjectSpec[] = [{
-    id: host.id, position: [0, 0, 0], velocity: [0, 0, 0], mass: solarMass, period: 0,
+  const primary: Omit<ObjectSpec, 'position' | 'velocity' | 'period'> = {
+    id: host.id, mass: solarMass,
     profile: { name: host.name, category: 'star', classification: host.classification, radiusKm: Math.round(solarRadius * 695700) },
     appearance: { kind: 'star', size: .006, color: '#ffac78', accent: '#ffe1b4', dark: '#ab3c24' },
-  }]
-  planets.forEach(([letter, days, au, eccentricity, earthMass, earthRadius], index) => {
+  }
+  const companions = planets.map(([letter, days, au, eccentricity, earthMass, earthRadius, minimumMass = radialVelocity]) => {
     const id = host.id + '-' + letter
     const name = host.name + ' ' + letter
     const englishName = host.englishName.split(' · ')[0] + ' ' + letter
@@ -141,7 +142,7 @@ function planetarySystem(host: AtlasObject, solarMass: number, solarRadius: numb
       id, name, englishName, category: 'exoplanet', classification: 'Подтверждённая экзопланета',
       hostId: host.id, systemId: host.id, coordinates: host.coordinates,
       overview: `Планета в системе «${host.name}», обнаруженная методом ${method}. На звёздной карте используется положение звезды. ${orbitNote}`,
-      sources: [nasa(englishName)],
+      sources: compact ? [nasa(englishName), ...host.sources.slice(1)] : [nasa(englishName)],
       properties: [
         ['Период по каталогу', format.format(days) + ' сут.'],
         ['Большая полуось · оценка', format.format(au) + ' а.е.'],
@@ -150,22 +151,26 @@ function planetarySystem(host: AtlasObject, solarMass: number, solarRadius: numb
         ...(earthRadius === undefined ? [] : [['Оценка радиуса', format.format(earthRadius) + ' R⊕'] as const]),
       ],
     })
-    const mass = earthMass * 3.00349e-6
-    const angle = index * 2.39996
-    const periapsis = au * (1 - eccentricity)
-    const speed = Math.sqrt(G * (solarMass + mass) * (1 + eccentricity) / periapsis)
-    objects.push({
-      id, mass, period: Math.sqrt(au ** 3 / (solarMass + mass)),
-      position: [Math.cos(angle) * periapsis, 0, Math.sin(angle) * periapsis],
-      velocity: [-Math.sin(angle) * speed, 0, Math.cos(angle) * speed],
+    const body: Omit<ObjectSpec, 'position' | 'velocity' | 'period'> = {
+      id, mass: earthMass * 3.00349e-6,
       profile: { name, category: 'planet', classification: 'Подтверждённая экзопланета', radiusKm: earthRadius === undefined ? 0 : Math.round(earthRadius * 6371) },
-      appearance: { kind: 'rock', size: .0013, dark: '#39323d', color: '#ab9690', accent: '#d9c8b2' },
-    })
+      appearance: { kind: 'rock', size: compact ? .003 : .0013, dark: '#39323d', color: '#ab9690', accent: '#d9c8b2' },
+    }
+    return { body, axis: au, eccentricity }
   })
-  return {
+  const config = {
     id: host.id, name: host.name, subtitle: `${planets.length} экзопл. · модель орбит`,
-    description: orbitNote + (minimumMass ? ' Для планет использованы минимальные массы, неизвестные радиусы не указаны.' : ''),
-    objects, frame: .078, selection: objects[1].id, timeScale: .035, softening: .000001, stepSize: 1 / 32768,
+    description: host.overview + ' ' + orbitNote,
+    selection: companions[0].body.id, kind: 'stellar' as const,
+  }
+  if (compact) return orbitalSystem(config, primary, companions)
+  return {
+    ...config,
+    objects: [
+      { ...primary, position: [0, 0, 0], velocity: [0, 0, 0], period: 0 },
+      ...companions.map(({ body, ...elements }, i) => orbitingBody(primary, body, elements, i * 2.39996)),
+    ],
+    frame: .078, timeScale: .035, softening: .000001, stepSize: 1 / 32768,
   }
 }
 
@@ -202,7 +207,7 @@ function siriusSystem(): Scenario {
       appearance: { kind: 'star', color, dark: '#577aae', accent: '#f2faff', size },
     }
   })
-  return { id: pair.id, name: pair.name, subtitle: '2 звезды · модель орбит', description, objects, frame: 23, selection: objects[0].id, timeScale: 22, stepSize: .02 }
+  return { id: pair.id, name: pair.name, subtitle: '2 звезды · модель орбит', description, kind: 'stellar', objects, frame: 23, selection: objects[0].id, timeScale: 22, stepSize: .02 }
 }
 
 export const atlasScenarios = [
@@ -219,6 +224,25 @@ export const atlasScenarios = [
     overview: 'Ближайшая к Солнцу звезда. В этой модели показаны подтверждённые архивом NASA планеты b и d, обнаруженные по изменениям радиальной скорости.',
     sources: [nasa('Proxima Cen'), simbad('Proxima Cen')],
   }, .1221, .141, [['b', 11.18465, .04848, 0, 1.055], ['d', 5.12338, .02881, 0, .260]], true),
+  planetarySystem({
+    id: 'kepler-11', name: 'Kepler-11', englishName: 'Kepler-11', category: 'star',
+    classification: 'Звезда солнечного типа', coordinates: [297.115083, 41.909108, 646.346],
+    overview: 'Модель показывает пять внутренних планет b–f. Их массы оценили по отклонениям времени транзитов от строгой периодичности.',
+    sources: [nasa('Kepler-11'), ['Орбитальные и физические параметры · Lissauer и др.', 'https://doi.org/10.1088/0004-637X/770/2/131']],
+  }, .95, 1.1, [
+    ['b', 10.30375, .091, .045, 1.9, 1.80], ['c', 13.02502, .107, .026, 2.9, 2.87],
+    ['d', 22.6845, .155, .004, 7.3, 3.12], ['e', 31.9996, .195, .012, 8.0, 4.19],
+    ['f', 46.6888, .250, .013, 2.0, 2.49],
+  ], false, true),
+  planetarySystem({
+    id: 'hd-219134', name: 'HD 219134', englishName: 'HD 219134', category: 'star',
+    classification: 'Оранжевый карлик', coordinates: [348.337208, 57.169625, 6.53127],
+    overview: 'Модель показывает четыре внутренние планеты b, c, f и d. Для транзитных b и c приведены оценки масс и радиусов, для f и d использованы минимальные массы.',
+    sources: [nasa('HD 219134'), ['Орбитальные и физические параметры · Bonfanti и Gillon', 'https://arxiv.org/abs/1912.12632']],
+  }, .788, .7508, [
+    ['b', 3.092926, .03839, 0, 4.62, 1.544, false], ['c', 6.76457, .06468, .060, 4.23, 1.458, false],
+    ['f', 22.719, .1450, .157, 7.06], ['d', 46.854, .2350, .114, 15.67],
+  ], true, true),
 ]
 
 export const atlasObjects: readonly AtlasObject[] = records

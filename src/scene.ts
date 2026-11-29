@@ -1,7 +1,7 @@
 ﻿import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { ObjectSpec, Scenario } from './data'
-import type { Simulation } from './physics'
+import type { Simulation, Vector } from './physics'
 import { haloMaterial, ringMaterial, surfaceMaterial } from './materials'
 import { addSky } from './sky'
 import { Galaxy } from './galaxy'
@@ -14,6 +14,13 @@ export interface Layers {
   trails: boolean
   labels: boolean
   effects: boolean
+}
+
+export interface CameraState {
+  position: Vector
+  target: Vector
+  view: 'overview' | 'focus' | 'free'
+  focusedId?: string
 }
 
 const TRAIL_LENGTH = 256
@@ -194,10 +201,10 @@ export class SpaceScene {
     this.resize()
   }
 
-  private createObject(spec: ObjectSpec, path: Float32Array) {
+  private createObject(spec: ObjectSpec, path: Float32Array, solar: boolean) {
     const group = new THREE.Group()
     const { appearance } = spec
-    const radius = solarRadius[spec.id] ?? appearance.size
+    const radius = solar ? solarRadius[spec.id] ?? appearance.size : appearance.size
     const surface = new THREE.Mesh(this.sphere, surfaceMaterial(appearance, this.lightPositions, this.lightColors))
     surface.name = spec.id
     surface.scale.setScalar(radius)
@@ -251,7 +258,7 @@ export class SpaceScene {
     return { spec, radius, group, surface, light, halo, orbit, trail, history, trailHistory, addHistoryRange, label, labelBox, disc }
   }
 
-  private loadSolarMaps() {
+  private loadSurfaceMaps() {
     for (const visual of this.visuals) {
       const { id } = visual.spec
       const file = visual.spec.appearance.thumbnail
@@ -279,7 +286,7 @@ export class SpaceScene {
         texture.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy())
         this.surfaceMaps.set(id, texture)
         const target = this.visuals.find(body => body.spec.id === id)
-        if (target) install(target, texture)
+        if (target?.spec.appearance.thumbnail === file) install(target, texture)
       }, undefined, () => this.loadingMaps.delete(id))
     }
   }
@@ -291,7 +298,7 @@ export class SpaceScene {
       disposeTree(this.contents, this.sharedGeometries)
       this.contents.clear()
       this.labels.replaceChildren()
-      this.visuals = scenario.objects.map((spec, i) => this.createObject(spec, paths[i]))
+      this.visuals = scenario.objects.map((spec, i) => this.createObject(spec, paths[i], scenario.id === 'solar'))
       this.labelOrder = [...this.visuals]
       this.meshes = this.visuals.map(visual => visual.surface)
       this.activeScenario = scenario
@@ -313,9 +320,9 @@ export class SpaceScene {
     this.frame = scenario.frame
     this.camera.near = Math.min(0.025, this.frame * 0.008)
     this.camera.updateProjectionMatrix()
-    this.controls.maxDistance = scenario.stepSize === undefined ? 48 : this.frame * 5
+    this.controls.maxDistance = scenario.stepSize === undefined ? 48 : this.frame * 8
     this.direction.set(0, scenario.id === 'solar' ? 0.58 : 0.72, scenario.id === 'solar' ? 0.81 : 0.69).normalize()
-    if (scenario.id === 'solar') this.loadSolarMaps()
+    this.loadSurfaceMaps()
     this.updatePositions(simulation)
     this.sampleTrails(simulation)
     this.setLayers(this.layers)
@@ -351,7 +358,7 @@ export class SpaceScene {
   }
 
   sampleTrails(simulation: Simulation) {
-    if (simulation.elapsed - this.sampleTime < 1 / 192) return
+    if (simulation.elapsed - this.sampleTime < (this.activeScenario?.trailInterval ?? 1 / 192)) return
     this.sampleTime = simulation.elapsed
     for (let i = 0; i < this.visuals.length; i++) {
       this.visuals[i].trailHistory.append(simulation.bodies[i].position)
@@ -384,6 +391,32 @@ export class SpaceScene {
       this.updateControls(0)
       this.controls.enableDamping = true
     }
+  }
+
+  captureCamera(): CameraState {
+    return {
+      position: this.camera.position.toArray(),
+      target: this.controls.target.toArray(),
+      view: this.view,
+      focusedId: this.view === 'focus' ? this.focused?.spec.id : undefined,
+    }
+  }
+
+  restoreCamera(state: CameraState) {
+    if (state.focusedId) this.focus(state.focusedId)
+    else {
+      this.focused = undefined
+      this.controls.minDistance = Math.min(MIN_CAMERA_DISTANCE, this.frame * .06)
+    }
+    this.view = state.view
+    this.transition = false
+    this.controls.enableDamping = false
+    this.updateControls(0)
+    this.camera.position.fromArray(state.position)
+    this.controls.target.fromArray(state.target)
+    this.updateControls(0)
+    this.controls.enableDamping = true
+    this.dirty = true
   }
 
   explorePlanet(id: string) {
@@ -601,6 +634,10 @@ export class SpaceScene {
   private updatePositions(simulation: Simulation) {
     this.lightColors[0].set(0)
     this.lightColors[1].set(0)
+    if (this.activeScenario?.kind === 'satellites') {
+      this.lightPositions[0].set(0.8, 0.6, 0.9)
+      this.lightColors[0].set('#fff3da')
+    }
     let star = 0
     for (let i = 0; i < this.visuals.length; i++) {
       const visual = this.visuals[i]
@@ -635,8 +672,9 @@ export class SpaceScene {
       this.cameraOffset.copy(this.direction).multiplyScalar(distance).add(this.aim)
       this.camera.position.lerp(this.cameraOffset, ease)
       this.controls.target.lerp(this.aim, ease)
-      if (ease === 1 || (this.camera.position.distanceToSquared(this.cameraOffset) < 0.002
-        && this.controls.target.distanceToSquared(this.aim) < 0.002)) {
+      const tolerance = Math.min(0.002, (this.frame * .005) ** 2)
+      if (ease === 1 || (this.camera.position.distanceToSquared(this.cameraOffset) < tolerance
+        && this.controls.target.distanceToSquared(this.aim) < tolerance)) {
         this.camera.position.copy(this.cameraOffset)
         this.controls.target.copy(this.aim)
         this.transition = false

@@ -2,11 +2,12 @@
 import { SimulationClock } from './clock'
 import { scenarios, type Scenario } from './data'
 import { Simulation } from './physics'
-import { SpaceScene } from './scene'
+import { SpaceScene, type CameraState } from './scene'
 import { createUI, type LabView } from './ui'
 import type { ExplorerQuality, ExplorerState } from './planet-explorer'
 import { catalogEntries, type CatalogAction, type CatalogEntry } from './library'
 import { atlasMap, atlasScenarios } from './stellar-atlas'
+import { satelliteScenarios } from './satellite-systems'
 
 let scenario = scenarios[0]
 let simulation = new Simulation(scenario.objects)
@@ -21,16 +22,23 @@ let explorerError: string | undefined
 let explorerPanel = false
 let view: LabView = 'galaxy'
 let reference: { trigger: HTMLElement | null; scrollX: number; scrollY: number } | undefined
-let libraryLaunch: { scenario: Scenario; simulation: Simulation; selectedId: string } | undefined
-const visited = new Map<string, { simulation: Simulation; selectedId: string }>()
+interface ScenarioState {
+  simulation: Simulation
+  selectedId: string
+  paused: boolean
+  camera?: CameraState
+}
+let libraryLaunch: { scenario: Scenario; state: ScenarioState } | undefined
+const visited = new Map<string, ScenarioState>()
 let loaded = false
 let sceneFade: Animation | undefined
 let frame = 0
 let paused = false
 
-const entries = catalogEntries(scenarios)
-const availableScenarios = [...scenarios, ...atlasScenarios]
-const ui = createUI(document.querySelector('#app')!, scenarios, entries, {
+const localScenarios = [...scenarios, ...satelliteScenarios]
+const entries = catalogEntries(localScenarios)
+const availableScenarios = [...localScenarios, ...atlasScenarios]
+const ui = createUI(document.querySelector('#app')!, localScenarios, entries, {
   scenario: id => {
     const next = availableScenarios.find(item => item.id === id)
     if (next && next !== scenario) openScenario(next)
@@ -62,9 +70,7 @@ const ui = createUI(document.querySelector('#app')!, scenarios, entries, {
   upgradePlanetSurface: () => scene?.upgradePlanetSurface(),
   planetCameraKey: key => scene?.planetCameraKey(key) ?? false,
   togglePlayback: () => {
-    paused = !paused
-    clock.setPaused(paused, performance.now())
-    return paused
+    setPaused(!paused)
   },
   navigate,
   openCatalogEntry,
@@ -134,7 +140,7 @@ function openCatalogEntry(entry: CatalogEntry, action: CatalogAction) {
     ui.libraryError('Для 3D-сцены нужен WebGL 2. Статья об объекте доступна.')
     return
   }
-  if (action === 'globe') libraryLaunch = { scenario, simulation, selectedId: scenario.objects[selected].id }
+  if (action === 'globe') libraryLaunch = { scenario, state: captureScenario() }
   ui.libraryError('')
   navigate('simulation', 'scene')
   openScenario(target.scenario)
@@ -161,8 +167,8 @@ function updateExplorer(state: ExplorerState, quality: ExplorerQuality, error?: 
   if (state === 'overview' && libraryLaunch) {
     const previous = libraryLaunch
     libraryLaunch = undefined
-    if (previous.scenario !== scenario) load(previous.scenario, previous.simulation)
-    select(previous.selectedId, false)
+    if (previous.scenario === scenario) restoreScenario(previous.state)
+    else load(previous.scenario, previous.state)
     navigate('library', 'restore')
     ui.libraryError(error ?? '', Boolean(error))
   }
@@ -182,22 +188,39 @@ function select(id: string, reveal = true) {
   updateReadings()
 }
 
-function load(next: Scenario, state = new Simulation(next.objects, next.stepSize, undefined, next.softening)) {
-  if (loaded) visited.set(scenario.id, { simulation, selectedId: scenario.objects[selected].id })
+function setPaused(value: boolean) {
+  paused = value
+  clock.setPaused(value, performance.now())
+  ui.playback(value)
+}
+
+function captureScenario(): ScenarioState {
+  return { simulation, selectedId: scenario.objects[selected].id, paused, camera: loaded ? scene?.captureCamera() : undefined }
+}
+
+function restoreScenario(state: ScenarioState) {
+  select(state.selectedId, false)
+  if (state.camera) scene?.restoreCamera(state.camera)
+  setPaused(state.paused)
+}
+
+function load(next: Scenario, state?: ScenarioState) {
+  if (loaded) visited.set(scenario.id, captureScenario())
   scenario = next
-  simulation = state
+  simulation = state?.simulation ?? new Simulation(next.objects, next.stepSize, undefined, next.softening)
   loaded = true
   ui.scenario(scenario)
   scene?.load(scenario, simulation)
-  select(scenario.selection, false)
-  clock.rebase(performance.now())
+  if (state) restoreScenario(state)
+  else {
+    select(scenario.selection, false)
+    setPaused(false)
+  }
 }
 
 function openScenario(next: Scenario) {
   if (loaded && next === scenario) return
-  const saved = visited.get(next.id)
-  load(next, saved?.simulation)
-  if (saved) select(saved.selectedId, false)
+  load(next, visited.get(next.id))
 }
 
 ui.navigate(view)

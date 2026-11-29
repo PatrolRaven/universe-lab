@@ -1,4 +1,4 @@
-﻿const YEARS_PER_SECOND = 0.16
+﻿export const YEARS_PER_SECOND = 0.16
 
 export class SimulationClock {
   constructor(private previous: number, private reducedMotion: boolean, private visible: boolean, private paused = false) {}

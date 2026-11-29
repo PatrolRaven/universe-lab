@@ -13,7 +13,7 @@ Universe Lab is an interactive Russian-language space encyclopedia. It brings to
 ## Sections
 
 - **Galaxy.** An interactive map of the Milky Way opens at startup. Drag the map to rotate it, zoom with the wheel or a two-finger gesture, and pan with the right mouse button or two fingers. Select the Solar System marker to open its simulation. “Binary Star” and “Sandbox” are available in the model list outside the map. The galaxy shape and star field are procedurally generated, while the Sun's position is based on observations.
-- **Simulation.** A full-screen planetarium with three scenarios. Select bodies on the scene or in the bottom bar, read details in the side panel, change the view, and control the visibility of orbits, trails, labels, and glow.
+- **Simulation.** A full-screen planetarium with a Solar System overview, educational scenes, and dedicated models of Earth–Moon, Jupiter and its moons, Saturn and its moons, and Pluto–Charon. Select bodies on the scene or in the bottom bar, read details in the side panel, change the view, and control the visibility of orbits, trails, labels, and glow.
 - **Library.** An index and illustrated articles about the Sun, eight planets, five dwarf planets, 22 natural satellites, and eight educational bodies. The index searches Russian and English names and filters by type. For bodies present in the scene, you can focus the camera from their article.
 - **Explorer.** Interactive globes of the eight planets. Use the arrows to rotate a globe and `+` and `−` to zoom. On touchscreens, drag with one finger and pinch with two. The back button returns to the scene or to the previous article and search results. Reference pages are available without WebGL.
 
@@ -21,9 +21,15 @@ Reference data and source links are included in the articles. Image credits for 
 
 ## Star atlas
 
-The catalog adds 24 entries. Search accepts Russian and international names. Select an object layer or open the region within 30 pc of the Sun. Exoplanets appear on the overview map at the position of their host star. “Open model” is available for Sirius, Proxima Centauri, and TRAPPIST-1.
+The atlas contains 35 entries. Search accepts Russian and international names. Select an object layer or open the region within 30 pc of the Sun. Exoplanets appear on the overview map at the position of their host star. “Open model” is available for Sirius, Proxima Centauri, TRAPPIST-1, Kepler-11, and HD 219134.
 
 Positions are calculated from ICRS coordinates and distance estimates. Sources and parameters are listed in the catalog articles. Periods in the articles come from publications or catalogs. Simulations use published orbital parameters and illustrative initial positions for the bodies, so they are not intended for ephemeris calculations.
+
+## Moon systems
+
+Open a model under “Scenarios and layers”, from the Earth, Jupiter, or Saturn panel, or from a moon's article. Returning to a model restores the camera, body selection, simulation time, and pause state. Each model has its own playback rate. Coordinates in moon systems are shown in kilometers from the center of mass.
+
+The engine uses physical masses and distances. Enlarged body sizes apply to rendering. Initial phases are illustrative, and the simulation treats bodies as point masses. [JPL satellite physical parameters](https://ssd.jpl.nasa.gov/sats/phys_par/) · [JPL satellite mean elements](https://ssd.jpl.nasa.gov/sats/elem/)
 
 ## Run locally
 

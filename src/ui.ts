@@ -1,5 +1,6 @@
 import type { ObjectSpec, Scenario } from './data'
 import type { Body } from './physics'
+import { AU_KM } from './orbital-system'
 import type { Layers } from './scene'
 import { galaxyDestinations } from './galaxy'
 import type { ExplorerQuality, ExplorerState } from './planet-explorer'
@@ -52,7 +53,7 @@ interface Actions {
   toggleExplorerPanel: () => void
   upgradePlanetSurface: () => void
   planetCameraKey: (key: string) => boolean
-  togglePlayback: () => boolean
+  togglePlayback: () => void
   escapeExplorer: () => boolean
   navigate: (view: LabView) => void
   enterSystem: (id: string) => void
@@ -98,7 +99,14 @@ const magnitude = (v: number[]) => Math.hypot(v[0], v[1], v[2])
 const coordinate = (value: number) => precise.format(Math.abs(value) < 0.0005 ? 0 : value)
 
 export function createUI(root: HTMLElement, scenarios: Scenario[], entries: CatalogEntry[], actions: Actions) {
-  const scenarioIcons: Icon[] = ['sun', 'binary', 'sandbox']
+  const scenarioIcons: Record<string, Icon> = { solar: 'sun', binary: 'binary', sandbox: 'sandbox' }
+  const satelliteSystems = scenarios.filter(scenario => scenario.kind === 'satellites')
+  const scenarioButtonsFor = (items: readonly Scenario[]) => items.map(scenario => `
+    <button type="button" class="scenario" data-scenario="${scenario.id}" aria-pressed="false">
+      <span class="scenario-icon">${icon(scenarioIcons[scenario.id] ?? 'orbit', 19)}</span>
+      <span class="scenario-copy"><strong>${scenario.name}</strong><small>${scenario.subtitle}</small></span>
+      <span class="scenario-arrow">${icon('arrow', 13)}</span>
+    </button>`).join('')
   root.innerHTML = `
     <a class="skip-link" id="skip-region" href="#body-selector">Перейти к выбору небесных тел</a>
     <div class="laboratory">
@@ -169,13 +177,13 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
         <aside class="catalog" id="scene-catalog" aria-label="Сценарии и слои">
           <section class="scenario-section">
             <h2 class="section-label">Сценарии</h2>
-            <div class="scenario-list">${scenarios.map((scenario, i) => `
-              <button type="button" class="scenario" data-scenario="${scenario.id}" aria-pressed="false">
-                <span class="scenario-icon">${icon(scenarioIcons[i], 19)}</span>
-                <span class="scenario-copy"><strong>${scenario.name}</strong><small>${scenario.subtitle}</small></span>
-                <span class="scenario-arrow">${icon('arrow', 13)}</span>
-              </button>`).join('')}</div>
+            <div class="scenario-list">${scenarioButtonsFor(scenarios.filter(scenario => scenario.kind !== 'satellites'))}</div>
           </section>
+          <section class="scenario-section">
+            <h2 class="section-label">Спутниковые системы</h2>
+            <div class="scenario-list">${scenarioButtonsFor(satelliteSystems)}</div>
+          </section>
+          <p id="scenario-description" class="scenario-description" hidden></p>
           <section class="display" id="display-layers" tabindex="-1" aria-labelledby="display-title">
             <h2 id="display-title" class="section-label">Визуальные слои</h2>
             ${displays.map(item => `
@@ -210,6 +218,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
           <div class="viewport-labels" id="viewport-labels"></div>
           <div class="view-header">
             <button class="planet-action" id="galaxy-back" type="button">${icon('back', 16)} К галактике</button>
+            <button class="planet-action" id="solar-back" type="button" hidden>${icon('back', 16)} В Солнечную систему</button>
             <span id="atlas-model-label" class="atlas-model-label" hidden>Реконструкция орбит</span>
             <h2 id="view-title"></h2>
           </div>
@@ -230,7 +239,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
             <div class="view-actions">
               <div class="view-help view-help-mouse">${icon('mouse', 14)} <span>Вращение</span><b>·</b><span>Колесо — масштаб</span><b>·</b><span>Правая кнопка — панорама</span></div>
               <div class="view-help view-help-touch"><span>Вращение</span><b>·</b><span>Сведение пальцев — масштаб</span></div>
-              <button type="button" class="planet-action simulation-toggle" id="simulation-toggle" aria-pressed="false" aria-label="Остановить движение планет">${icon('pause', 15)} Пауза</button>
+              <button type="button" class="planet-action simulation-toggle" id="simulation-toggle" aria-pressed="false" aria-label="Остановить движение тел">${icon('pause', 15)} Пауза</button>
               <button type="button" class="inspect-link" id="inspect-open" aria-controls="inspector" aria-expanded="false">${icon('info', 14)}<span id="inspect-label"></span></button>
             </div>
             <div class="view-axis" aria-hidden="true"><span></span><span></span><span></span><i>X</i><i>Y</i><i>Z</i></div>
@@ -250,6 +259,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
             <div class="object-actions">
               <button type="button" class="focus-button" id="focus">${icon('focus', 16)} Навести камеру</button>
               <button type="button" class="focus-button explore-planet" id="explore-planet" hidden>${icon('orbit', 17)} <span id="explore-planet-label">Открыть глобус</span></button>
+              <button type="button" class="planet-action" id="satellite-system" hidden>${icon('orbit', 16)} Спутниковая система</button>
               <button type="button" class="planet-action" id="object-reference">${icon('info', 16)} Справка</button>
             </div>
             <p class="planet-entry-error" id="planet-entry-error" role="status" hidden></p>
@@ -262,7 +272,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
               <div><dt>Скорость</dt><dd><span id="speed"></span> <small>км/с</small></dd></div>
               <div><dt>Ускорение</dt><dd><span id="acceleration"></span> <small>а.е./год²</small></dd></div>
             </dl>
-            <h3 class="section-label coordinates-label">Положение <small>а.е.</small></h3>
+            <h3 class="section-label coordinates-label">Положение <small id="coordinate-units">а.е.</small></h3>
             <dl class="coordinates">
               <div><dt>X</dt><dd id="coordinate-x"></dd></div>
               <div><dt>Y</dt><dd id="coordinate-y"></dd></div>
@@ -365,6 +375,11 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
   const planetStatus = node('planet-status')
   const planetEntryError = node('planet-entry-error')
   const scenarioButtons = root.querySelectorAll<HTMLButtonElement>('[data-scenario]')
+  const satelliteSystem = node<HTMLButtonElement>('satellite-system')
+  const solarBack = node<HTMLButtonElement>('solar-back')
+  const scenarioDescription = node('scenario-description')
+  const coordinateUnits = node('coordinate-units')
+  let activeScenario = scenarios[0]
   const layerInputs = root.querySelectorAll<HTMLInputElement>('[data-layer]')
   const layers: Layers = { orbits: true, trails: true, labels: true, effects: true }
 
@@ -373,7 +388,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
   root.addEventListener('error', handleMediaError, { capture: true, signal })
   root.dataset.planetState = 'overview'
   root.dataset.view = 'simulation'
-  const compact = matchMedia('(max-width: 720px)')
+  const compact = matchMedia('(max-width: 720px), (orientation: landscape) and (max-height: 450px)')
   let displayedMedia = ''
   let explorerState: ExplorerState = 'overview'
   let selectedId = ''
@@ -486,7 +501,18 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
     actions.locateSun()
   }, { signal })
   navGalaxy.addEventListener('click', () => actions.navigate('galaxy'), { signal })
-  node('galaxy-back').addEventListener('click', () => actions.navigate('galaxy'), { signal })
+  const galaxyBack = node('galaxy-back')
+  galaxyBack.addEventListener('click', () => actions.navigate('galaxy'), { signal })
+  solarBack.addEventListener('click', () => {
+    actions.scenario('solar')
+    viewport.focus({ preventScroll: true })
+  }, { signal })
+  satelliteSystem.addEventListener('click', () => {
+    actions.scenario(selectedId + '-system')
+    if (compact.matches) showInspector(false)
+    viewport.focus({ preventScroll: true })
+    viewport.scrollIntoView({ block: 'nearest' })
+  }, { signal })
   navSimulation.addEventListener('click', () => actions.navigate('simulation'), { signal })
   navLibrary.addEventListener('click', () => actions.navigate('library'), { signal })
 
@@ -534,7 +560,13 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
     planetEntryError.hidden = !canRetry
   }
   for (const button of scenarioButtons) {
-    button.addEventListener('click', () => actions.scenario(button.dataset.scenario!), { signal })
+    button.addEventListener('click', () => {
+      actions.scenario(button.dataset.scenario!)
+      if (compact.matches) {
+        showSettings(false)
+        viewport.focus({ preventScroll: true })
+      }
+    }, { signal })
   }
   bodySelector.addEventListener('click', event => {
     const button = (event.target as Element).closest<HTMLButtonElement>('[data-body]')
@@ -551,12 +583,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
     actions.focus()
   }, { signal })
   overview.addEventListener('click', actions.overview, { signal })
-  playback.addEventListener('click', () => {
-    const paused = actions.togglePlayback()
-    playback.setAttribute('aria-pressed', String(paused))
-    playback.setAttribute('aria-label', paused ? 'Продолжить движение планет' : 'Остановить движение планет')
-    playback.innerHTML = paused ? `${icon('play', 15)} Продолжить` : `${icon('pause', 15)} Пауза`
-  }, { signal })
+  playback.addEventListener('click', actions.togglePlayback, { signal })
   explore.addEventListener('click', () => actions.explore(selectedId), { signal })
   node('object-reference').addEventListener('click', () => actions.openReference(selectedId), { signal })
   node('reference-back').addEventListener('click', actions.closeReference, { signal })
@@ -641,10 +668,22 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
       node('object-explorer-title').focus({ preventScroll: true })
     },
     libraryError: library.error,
+    playback(paused: boolean) {
+      playback.setAttribute('aria-pressed', String(paused))
+      playback.setAttribute('aria-label', paused ? 'Продолжить движение тел' : 'Остановить движение тел')
+      playback.innerHTML = paused ? `${icon('play', 15)} Продолжить` : `${icon('pause', 15)} Пауза`
+    },
     scenario(scenario: Scenario) {
+      activeScenario = scenario
+      const satellites = scenario.kind === 'satellites'
+      coordinateUnits.textContent = satellites ? 'км' : 'а.е.'
+      solarBack.hidden = !satellites
+      galaxyBack.hidden = satellites
+      scenarioDescription.hidden = scenario.kind === undefined
+      scenarioDescription.textContent = scenario.description
       topSystem.textContent = scenario.name
       viewTitle.textContent = scenario.name
-      node('atlas-model-label').hidden = scenario.timeScale === undefined
+      node('atlas-model-label').hidden = scenario.kind !== 'stellar'
       for (const button of scenarioButtons) button.setAttribute('aria-pressed', String(button.dataset.scenario === scenario.id))
       bodySelector.innerHTML = scenario.objects.map(spec => {
         const map = spec.detail?.surfaceMap?.url ?? spec.appearance.thumbnail
@@ -661,6 +700,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
       if (selectedId !== spec.id) explorerError = ''
       selectedId = spec.id
       selectedSpec = spec
+      satelliteSystem.hidden = activeScenario.id !== 'solar' || !satelliteSystems.some(scenario => scenario.selection === spec.id)
       const entry = entriesById.get(spec.id)
       planetPanel.innerHTML = entry ? `
         <div class="planet-panel-heading">
@@ -687,9 +727,12 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
     readings(body: Body) {
       speed.textContent = precise.format(magnitude(body.velocity) * 4.74047)
       acceleration.textContent = precise.format(magnitude(body.acceleration))
-      x.textContent = coordinate(body.position[0])
-      y.textContent = coordinate(body.position[1])
-      z.textContent = coordinate(body.position[2])
+      const position = activeScenario.kind === 'satellites'
+        ? (value: number) => format.format(Math.round(value * AU_KM) || 0)
+        : coordinate
+      x.textContent = position(body.position[0])
+      y.textContent = position(body.position[1])
+      z.textContent = position(body.position[2])
     },
     explorer(state: ExplorerState, panelOpen: boolean, quality: ExplorerQuality, errorMessage = '', fromLibrary = false) {
       const previous = explorerState

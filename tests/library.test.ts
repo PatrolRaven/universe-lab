@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { scenarios } from '../src/data'
+import { satelliteScenarios } from '../src/satellite-systems'
 import { catalogEntries, filterCatalog } from '../src/library'
 
 const planetIds = ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune']
@@ -12,14 +13,14 @@ const moonIds = [
 const modelIds = ['atlas', 'atlas-b', 'vesper', 'kepler', 'dune', 'ember', 'pelagos', 'nomad']
 
 describe('Библиотека небесных тел', () => {
-  const entries = catalogEntries([...scenarios, scenarios[0]])
+  const entries = catalogEntries([...scenarios, ...satelliteScenarios, scenarios[0]])
 
   it('включает все предусмотренные тела и не дублирует их при повторе сценария', () => {
     const idsFor = (category: string) => filterCatalog(entries, '', category).map(entry => entry.id).sort()
-    expect(entries).toHaveLength(68)
+    expect(entries).toHaveLength(79)
     expect(new Set(idsFor('all')).size).toBe(entries.length)
-    expect(idsFor('star')).toEqual(['barnard', 'proxima-centauri', 'sirius-a', 'sirius-b', 'sun', 'trappist-1', 'vega', 'wolf-359'])
-    expect(idsFor('exoplanet')).toHaveLength(9)
+    expect(idsFor('star')).toEqual(['barnard', 'hd-219134', 'kepler-11', 'proxima-centauri', 'sirius-a', 'sirius-b', 'sun', 'trappist-1', 'vega', 'wolf-359'])
+    expect(idsFor('exoplanet')).toHaveLength(18)
     expect(idsFor('multiple-star')).toEqual(['alpha-centauri', 'sirius'])
     expect(idsFor('nebula')).toHaveLength(2)
     expect(idsFor('cluster')).toHaveLength(2)
@@ -38,9 +39,10 @@ describe('Библиотека небесных тел', () => {
         expect(entry?.scene?.body).toBe(body)
       }
     }
+    const satelliteBodies = new Map(satelliteScenarios.flatMap(scenario => scenario.objects.map(body => [body.id, { scenario, body }] as const)))
     for (const id of [...dwarfPlanetIds, ...moonIds]) {
       const entry = entries.find(item => item.id === id)
-      expect(entry?.scene).toBeUndefined()
+      expect(entry?.scene).toEqual(satelliteBodies.get(id))
       expect(entry?.profile.overview).toBeTruthy()
       expect(entry?.profile.references.length).toBeGreaterThan(0)
     }
