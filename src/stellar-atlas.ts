@@ -72,44 +72,44 @@ const records: AtlasObject[] = [
     sources: [simbad('alf Cen A'), simbad('alf Cen B')] },
   { id: 'sirius', name: 'Сириус', englishName: 'Sirius A/B · Alpha Canis Majoris',
     category: 'multiple-star', classification: 'Двойная звезда', coordinates: [101.287, -16.716, 2.64],
-    overview: 'Яркий Сириус A и белый карлик Сириус B обращаются вокруг общего центра масс. Пара показывает, как различаются стадии эволюции звёзд.',
+    overview: 'Две звезды обращаются вокруг общего центра масс, положение которого зависит от их масс. Яркий Сириус A ещё превращает водород в гелий в ядре, а Сириус B — белый карлик, горячий плотный остаток звезды, сбросившей внешние слои.',
     sources: [simbad('Sirius A'), simbad('Sirius B')] },
   { id: 'vega', name: 'Вега', englishName: 'Vega · Alpha Lyrae',
     category: 'star', classification: 'Звезда спектрального класса A', coordinates: [279.235, 38.784, 7.68],
-    overview: 'Яркая звезда созвездия Лиры. Быстрое вращение влияет на её форму и температуру поверхности.',
+    overview: 'Яркая звезда созвездия Лиры. Спектральный класс A определяют по особенностям её света. Быстрое вращение сплющивает Вегу у полюсов, а её экватор холоднее полюсов.',
     sources: [simbad('Vega')] },
   { id: 'wolf-359', name: 'Вольф 359', englishName: 'Wolf 359 · CN Leo',
     category: 'star', classification: 'Красный карлик', coordinates: [164.120, 7.015, 2.41],
-    overview: 'Одна из ближайших звёзд. Несмотря на близость, малосветимый красный карлик требует телескопа для наблюдений.',
+    overview: 'Одна из ближайших звёзд. Это красный карлик — небольшая звезда, более холодная и тусклая, чем Солнце. Даже на таком расстоянии её видно только в телескоп.',
     sources: [simbad('Wolf 359')] },
   { id: 'barnard', name: 'Звезда Барнарда', englishName: "Barnard’s Star · GJ 699",
     category: 'star', classification: 'Красный карлик', coordinates: [269.449, 4.738, 1.827],
-    overview: 'Близкий красный карлик с большим собственным движением. Его угловое положение среди далёких звёзд заметно меняется на снимках разных эпох.',
+    overview: 'Небольшая холодная звезда, относящаяся к красным карликам. У неё велико собственное движение: на снимках разных лет она заметно смещается на фоне далёких звёзд.',
     sources: [simbad('GJ 699'), nasa("Barnard's star")] },
   { id: 'orion-nebula', name: 'Туманность Ориона', englishName: 'Orion Nebula · M42 · NGC 1976',
-    category: 'nebula', classification: 'Область ионизованного водорода', coordinates: [83.822, -5.391, 414],
-    overview: 'Одна из ближайших областей активного звездообразования. Ультрафиолет молодых звёзд Трапеции ионизует окружающий газ. Точка показывает приблизительный центр области.',
-    sources: [simbad('M 42'), ['Параллакс области Ориона · Menten и др.', 'https://doi.org/10.1051/0004-6361:20078247'], orionImage] },
+    category: 'nebula', classification: 'Светящееся облако водорода', coordinates: [83.822, -5.391, 414],
+    overview: 'Одна из ближайших областей активного звездообразования. Четыре яркие молодые звезды в центре туманности образуют на небе фигуру, похожую на трапецию. Отсюда название группы. Их ультрафиолет, невидимый глазу свет, выбивает электроны из атомов водорода. Так газ становится ионизованным. Когда электроны вновь соединяются с ядрами, газ излучает свет. Точка показывает приблизительный центр области.',
+    sources: [simbad('M 42'), ['Параллакс области Ориона · Menten и др.', 'https://doi.org/10.1051/0004-6361:20078247'], orionImage, ['NASA · Трапеция в Орионе', 'https://science.nasa.gov/image-article/apod-2024-january-5-trapezium-at-the-heart-of-orion/']] },
   { id: 'crab-nebula', name: 'Крабовидная туманность', englishName: 'Crab Nebula · M1 · NGC 1952',
     category: 'nebula', classification: 'Остаток сверхновой', coordinates: [83.633, 22.014, 2000],
-    overview: 'Расширяющийся остаток сверхновой 1054 года. В его центре находится пульсар, питающий излучение туманности.',
+    overview: 'Облако вещества, выброшенного при взрыве звезды. Свет взрыва достиг Земли в 1054 году. В центре остался пульсар — быстро вращающийся плотный остаток ядра звезды, который передаёт энергию туманности.',
     sources: [simbad('M 1'), ['Hubble · обзор M1', 'https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-1/']] },
   { id: 'pleiades', name: 'Плеяды', englishName: 'Pleiades · M45 · Seven Sisters',
     category: 'cluster', classification: 'Рассеянное звёздное скопление', coordinates: [56.75, 24.117, 136],
-    overview: 'Молодое рассеянное скопление в Тельце. Маркер указывает примерный центр группы, а её члены занимают объём в пространстве.',
+    overview: 'Молодое рассеянное скопление в Тельце: группа звёзд, родившихся из общего облака газа и слабо связанных притяжением. Маркер отмечает примерный центр группы.',
     sources: [simbad('M 45'), ['Расстояние по VLBI · Melis и др.', 'https://doi.org/10.1126/science.1256101']] },
   { id: 'm13', name: 'Скопление Геркулеса', englishName: 'Hercules Globular Cluster · M13 · NGC 6205',
     category: 'cluster', classification: 'Шаровое звёздное скопление', coordinates: [250.422, 36.460, 7100],
-    overview: 'Плотное шаровое скопление в гало Млечного Пути. Его положение на карте помогает увидеть, что звёздные системы Галактики лежат и вне диска.',
-    sources: [simbad('M 13'), ['Hubble · обзор M13', 'https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-13/']] },
+    overview: 'Плотная, почти сферическая группа старых звёзд, связанных притяжением. Она находится в звёздном гало Млечного Пути — обширной, разреженной области, окружающей плоский диск Галактики.',
+    sources: [simbad('M 13'), ['NASA · Диск и гало Млечного Пути', 'https://science.nasa.gov/asset/hubble/globular-clusters-around-milky-way/'], ['Hubble · обзор M13', 'https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-13/']] },
   { id: 'sagittarius-a', name: 'Стрелец A*', englishName: 'Sagittarius A* · Sgr A*',
     category: 'black-hole', classification: 'Сверхмассивная чёрная дыра', coordinates: [266.4168, -29.0078, 8178],
-    overview: 'Компактный радиоисточник в центре Млечного Пути. Орбиты ближайших звёзд позволяют измерить расстояние до центра и ограничить массу компактного объекта.',
+    overview: 'Сверхмассивная чёрная дыра в центре Млечного Пути. Положение центра выдают радиоволны от вещества рядом с ней, а по движению ближайших звёзд можно оценить её массу и расстояние до неё.',
     sources: [simbad('Sgr A*'), gravity, ['Изображение EHT · ESO', 'https://www.eso.org/public/images/eso2208-eht-mwa/']] },
   { id: 'cygnus-x1', name: 'Лебедь X-1', englishName: 'Cygnus X-1 · Cyg X-1',
     category: 'black-hole', classification: 'Чёрная дыра звёздной массы', coordinates: [299.59036, 35.20158, 2220],
-    overview: 'Рентгеновская двойная система с чёрной дырой и массивной звездой-компаньоном. Горячее вещество, перетекающее к чёрной дыре, излучает в рентгеновском диапазоне.',
-    sources: [simbad('Cygnus X-1'), ['Параллакс и масса · Miller-Jones и др.', 'https://doi.org/10.1126/science.abb3363']] },
+    overview: 'Чёрная дыра и массивная звезда обращаются вокруг общего центра масс. Часть газа, который звезда выбрасывает в виде звёздного ветра, захватывается чёрной дырой. Газ движется к ней по спирали и сильно нагревается, испуская рентгеновское излучение — невидимые лучи с длиной волны короче, чем у видимого света.',
+    sources: [simbad('Cygnus X-1'), ['Chandra · Источник рентгеновского излучения', 'https://chandra.harvard.edu/photo/2009/cygx1/index.html'], ['Параллакс и масса · Miller-Jones и др.', 'https://doi.org/10.1126/science.abb3363']] },
 ]
 
 type PlanetRow = readonly [letter: string, days: number, au: number, eccentricity: number, earthMass: number, earthRadius?: number, minimumMass?: boolean]
@@ -122,8 +122,10 @@ const trappistPlanets: readonly PlanetRow[] = [
 const format = new Intl.NumberFormat('ru-RU', { maximumSignificantDigits: 7 })
 
 function planetarySystem(host: AtlasObject, solarMass: number, solarRadius: number, planets: readonly PlanetRow[], radialVelocity = false, compact = false): Scenario {
-  const method = radialVelocity ? 'радиальных скоростей' : 'транзитов'
-  const orbitNote = 'Большие полуоси и эксцентриситеты взяты из указанных источников. Начальные фазы и направления перицентров условны, орбиты показаны в общей плоскости. Размеры и цвета в сцене иллюстративны.'
+  const method = radialVelocity
+    ? 'Её обнаружили по радиальной скорости: притяжение планеты заставляет звезду поочерёдно приближаться к нам и удаляться.'
+    : 'Её обнаружили по транзитам — ослаблениям света звезды, когда планета проходит перед ней.'
+  const orbitNote = 'Размеры орбит (большие полуоси) и степень их вытянутости (эксцентриситеты) взяты из указанных источников. Начальные положения планет и направления на ближайшие к звезде точки орбит заданы условно. Орбиты показаны в общей плоскости. Размеры и цвета в сцене иллюстративны.'
   records.push({
     ...host,
     systemId: host.id,
@@ -141,7 +143,7 @@ function planetarySystem(host: AtlasObject, solarMass: number, solarRadius: numb
     records.push({
       id, name, englishName, category: 'exoplanet', classification: 'Подтверждённая экзопланета',
       hostId: host.id, systemId: host.id, coordinates: host.coordinates,
-      overview: `Планета в системе «${host.name}», обнаруженная методом ${method}. На звёздной карте используется положение звезды. ${orbitNote}`,
+      overview: `Экзопланета, то есть планета у другой звезды, в системе «${host.name}». ${method}${radialVelocity && earthRadius !== undefined ? ' Она также проходит перед звездой, что позволило оценить её радиус.' : ''}${minimumMass ? ' Без точного наклона орбиты по движению звезды можно оценить нижнюю границу массы планеты.' : ''} На звёздной карте используется положение звезды. ${orbitNote}`,
       sources: compact ? [nasa(englishName), ...host.sources.slice(1)] : [nasa(englishName)],
       properties: [
         ['Период по каталогу', format.format(days) + ' сут.'],
@@ -175,7 +177,7 @@ function siriusSystem(): Scenario {
   const axis = Math.cbrt(totalMass * period ** 2)
   const distance = axis * (1 - eccentricity)
   const speed = Math.sqrt(G * totalMass * (1 + eccentricity) / distance)
-  const description = 'Орбита пары построена по опубликованным массам, периоду и эксцентриситету. Большая полуось рассчитана по третьему закону Кеплера. Начальная фаза, ориентация и размеры тел в сцене условны.'
+  const description = 'Орбита пары построена по опубликованным массам, времени оборота и вытянутости орбиты (эксцентриситету). Её размер (большая полуось) рассчитан по третьему закону Кеплера, который связывает размер орбиты с временем оборота и суммарной массой. Начальное положение звёзд, ориентация орбиты и размеры тел в сцене условны.'
   pair.sources = [...pair.sources, source]
   pair.systemId = pair.id
   pair.properties = [['Период пары', '50,1284 года'], ['Эксцентриситет', '0,59142'], ['Большая полуось · расчёт', format.format(axis) + ' а.е.']]
@@ -190,7 +192,7 @@ function siriusSystem(): Scenario {
     const fraction = sign * companionMass / totalMass
     records.push({
       id, name, englishName: 'Sirius ' + label, category: 'star', classification, coordinates: pair.coordinates,
-      hostId: pair.id, systemId: pair.id, overview: `Компонент двойной системы Сириуса. ${description}`,
+      hostId: pair.id, systemId: pair.id, overview: `${letter === 'a' ? 'Яркая звезда двойной системы Сириуса. Она находится на главной последовательности: в её ядре водород превращается в гелий.' : 'Белый карлик в двойной системе Сириуса: горячий плотный остаток звезды, сбросившей внешние слои.'}`,
       sources: [simbad('Sirius ' + label), source],
       properties: [['Динамическая масса', format.format(mass) + ' M☉'], ['Орбитальный период', format.format(period) + ' года']],
     })
@@ -208,19 +210,19 @@ export const atlasScenarios = [
   planetarySystem({
     id: 'trappist-1', name: 'TRAPPIST-1', englishName: 'TRAPPIST-1', category: 'star',
     classification: 'Ультрахолодный красный карлик', coordinates: [346.6263919, -5.0434618, 12.42988881],
-    overview: 'Семь небольших планет образуют компактную систему. Транзиты позволяют определить размеры планет и изучать их атмосферы.',
+    overview: 'Семь небольших планет образуют компактную систему. Когда планета проходит перед звездой, её свет ненадолго тускнеет. Такие прохождения называют транзитами. По ним можно оценить размеры планет и изучать их атмосферы.',
     sources: [nasa('TRAPPIST-1'), ['Массы и орбиты · Agol и др.', 'https://doi.org/10.3847/PSJ/abd022'], trappistImage],
   }, .0898, .1192, trappistPlanets),
   planetarySystem({
     id: 'proxima-centauri', name: 'Проксима Центавра', englishName: 'Proxima Cen · Proxima Centauri', category: 'star',
     classification: 'Красный карлик', coordinates: [217.3934657, -62.6761821, 1.30119],
-    overview: 'Ближайшая к Солнцу звезда. В этой модели показаны подтверждённые архивом NASA планеты b и d, обнаруженные по изменениям радиальной скорости.',
+    overview: 'Ближайшая к Солнцу звезда. В модели показаны планеты b и d, обнаруженные по изменениям радиальной скорости: под их притяжением звезда движется то к нам, то от нас.',
     sources: [nasa('Proxima Cen'), simbad('Proxima Cen')],
   }, .1221, .141, [['b', 11.18465, .04848, 0, 1.055], ['d', 5.12338, .02881, 0, .260]], true),
   planetarySystem({
     id: 'kepler-11', name: 'Kepler-11', englishName: 'Kepler-11', category: 'star',
     classification: 'Звезда солнечного типа', coordinates: [297.115083, 41.909108, 646.346],
-    overview: 'Модель показывает пять внутренних планет b–f. Их массы оценили по отклонениям времени транзитов от строгой периодичности.',
+    overview: 'Модель показывает пять внутренних планет b–f. Их массы оценили по транзитам — прохождениям перед звездой. Из-за взаимного притяжения планеты проходят перед ней чуть раньше или позже ожидаемого.',
     sources: [nasa('Kepler-11'), ['Орбитальные и физические параметры · Lissauer и др.', 'https://doi.org/10.1088/0004-637X/770/2/131']],
   }, .95, 1.1, [
     ['b', 10.30375, .091, .045, 1.9, 1.80], ['c', 13.02502, .107, .026, 2.9, 2.87],
@@ -230,7 +232,7 @@ export const atlasScenarios = [
   planetarySystem({
     id: 'hd-219134', name: 'HD 219134', englishName: 'HD 219134', category: 'star',
     classification: 'Оранжевый карлик', coordinates: [348.337208, 57.169625, 6.53127],
-    overview: 'Модель показывает четыре внутренние планеты b, c, f и d. Для транзитных b и c приведены оценки масс и радиусов, для f и d использованы минимальные массы.',
+    overview: 'Модель показывает четыре внутренние планеты b, c, f и d. Планеты b и c проходят перед звездой, поэтому по ослаблению её света можно оценить их размеры. Для f и d по движению звезды оценили нижнюю границу массы: точное значение зависит от наклона орбиты.',
     sources: [nasa('HD 219134'), ['Орбитальные и физические параметры · Bonfanti и Gillon', 'https://arxiv.org/abs/1912.12632']],
   }, .788, .7508, [
     ['b', 3.092926, .03839, 0, 4.62, 1.544, false], ['c', 6.76457, .06468, .060, 4.23, 1.458, false],
@@ -261,8 +263,8 @@ export function atlasCatalogEntries(): CatalogEntry[] {
         overview: object.overview,
         references: object.sources,
         properties: [
-          ['Координаты ICRS' + (object.hostId ? ' · система' : ''), `α ${ra.toFixed(3)}°, δ ${dec.toFixed(3)}°`],
-          ['Расстояние от Солнца · оценка', format.format(distance) + ' пк'],
+          ['Небесные координаты (ICRS)' + (object.hostId ? ' · система' : ''), `α ${ra.toFixed(3)}°, δ ${dec.toFixed(3)}°`],
+          ['Расстояние от Солнца · оценка', format.format(distance) + ' пк (≈ ' + format.format(Math.round(distance * 3.26156)) + ' свет. лет)'],
           ...(object.properties ?? []),
         ],
       },

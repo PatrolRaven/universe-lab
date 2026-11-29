@@ -156,7 +156,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
               <span class="scenario-arrow">${icon('arrow', 13)}</span>
             </button>
             <div class="galaxy-solar" id="galaxy-solar" hidden>
-              <p><strong>≈ 8,18 кпк</strong> от центра Млечного Пути. Расстояние оценено по наблюдениям.</p>
+              <p><strong>≈ 8,18 кпк</strong> (около 26 700 световых лет) от центра Млечного Пути. Расстояние оценено по наблюдениям.</p>
               <button type="button" class="focus-button" data-galaxy-launch="solar">Открыть систему ${icon('arrow', 13)}</button>
             </div>
             <div id="atlas-detail" class="atlas-detail" hidden></div>
@@ -175,7 +175,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
           </section>
           <details class="galaxy-sources">
             <summary>О карте и источниках</summary>
-            <p>Рукава, балдж, бар, звёздное поле, газ и пыль показаны процедурно. Положение Солнца опирается на астрономические наблюдения.</p>
+            <p>Модель показывает спиральные рукава, центральное утолщение (балдж) и вытянутую звёздную перемычку (бар), а также звёзды, газ и пыль. Положение Солнца опирается на астрономические наблюдения.</p>
             <ul>
               <li><a href="https://doi.org/10.1051/0004-6361/201935656" target="_blank" rel="noopener noreferrer">Расстояние до центра · GRAVITY, 2019</a></li>
               <li><a href="https://arxiv.org/abs/1910.03357" target="_blank" rel="noopener noreferrer">Структура рукавов · Reid и соавторы, 2019</a></li>
@@ -211,7 +211,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
           <div class="galaxy-overlay" id="galaxy-overlay" hidden>
             <div class="galaxy-heading">
               <h2 id="galaxy-title">Млечный Путь</h2>
-              <p id="atlas-map-note">Процедурная галактика • положения объектов по каталогам</p>
+              <p id="atlas-map-note">Модель Галактики • положения объектов по каталогам</p>
             </div>
             <button type="button" class="galaxy-marker" id="galaxy-marker" aria-expanded="false" aria-controls="galaxy-solar" hidden>
               <span aria-hidden="true"></span><strong>Солнечная система</strong>
@@ -247,7 +247,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
           </div>
           <div class="view-footer">
             <div class="view-actions">
-              <div class="view-help view-help-mouse">${icon('mouse', 14)} <span>Вращение</span><b>·</b><span>Колесо — масштаб</span><b>·</b><span>Правая кнопка — панорама</span></div>
+              <div class="view-help view-help-mouse">${icon('mouse', 14)} <span>Вращение</span><b>·</b><span>Колесо над сценой — масштаб камеры</span><b>·</b><span>Правая кнопка — панорама</span><b>·</b><span>Ctrl+0 — сбросить масштаб страницы</span></div>
               <div class="view-help view-help-touch"><span>Вращение</span><b>·</b><span>Два пальца — перемещение и масштаб</span></div>
               <button type="button" class="planet-action pan-toggle" id="pan-toggle" aria-pressed="false">Перемещать камеру</button>
               <button type="button" class="planet-action simulation-toggle" id="simulation-toggle" aria-pressed="false" aria-label="Остановить движение тел">${icon('pause', 15)} Пауза</button>
@@ -454,7 +454,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
     node('galaxy-title').textContent = nearby ? 'Окрестности Солнца' : 'Млечный Путь'
     node('atlas-map-note').textContent = nearby
       ? 'Кольца на расстоянии 5, 10, 20 и 30 пк от Солнца'
-      : 'Процедурная галактика • положения объектов по каталогам'
+      : 'Модель Галактики • положения объектов по каталогам'
     actions.atlas([...(showSun ? ['solar'] : []), ...points.map(point => point.id)], atlasSelection, nearby, focus)
   }
 
