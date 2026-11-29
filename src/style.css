@@ -518,6 +518,7 @@ svg { flex-shrink: 0; vertical-align: middle; }
   max-height: calc(100% - 151px);
 }
 #app[data-planet-state="overview"] .inspector {
+  grid-area: 1 / 1;
   inset: 74px 24px auto auto;
   width: min(290px, calc(100% - 48px));
   max-height: calc(100% - 92px);
@@ -567,11 +568,9 @@ svg { flex-shrink: 0; vertical-align: middle; }
     max-height: calc(100% - 133px);
   }
   #app[data-planet-state="overview"] .inspector {
-    position: fixed;
-    inset: auto 8px max(8px, env(safe-area-inset-bottom));
+    inset: auto 8px 8px;
     width: auto;
-    height: min(62dvh, 520px);
-    max-height: calc(100dvh - 80px);
+    max-height: min(62dvh, 520px, calc(100% - 16px));
     overflow-y: auto;
     z-index: 7;
   }
@@ -754,10 +753,6 @@ svg { flex-shrink: 0; vertical-align: middle; }
   #app[data-planet-state="overview"][data-view="simulation"] .view-footer .view-help { display: none !important; }
   #app[data-planet-state="overview"][data-view="simulation"] .viewport {
     height: clamp(260px, calc(100dvh - 78px), 420px);
-  }
-  #app[data-planet-state="overview"] .inspector {
-    height: min(72dvh, 350px);
-    max-height: calc(100dvh - 72px);
   }
 }
 
