@@ -148,6 +148,7 @@ svg { flex-shrink: 0; vertical-align: middle; }
   color: #bfddf2; background: #0d2135eb; border: 1px solid #30516b; border-radius: var(--r-small);
   transition: background .16s ease-out, border-color .16s ease-out, box-shadow .16s ease-out;
 }
+.camera-tools .camera-zoom { display: none; font: 600 23px/1 var(--display); }
 .camera-tools :is(button,a):hover { color: #e5fbff; background: #163e56; border-color: #4fc8e4; box-shadow: var(--glow); }
 
 
@@ -292,10 +293,14 @@ svg { flex-shrink: 0; vertical-align: middle; }
 @media (max-width: 365px) {
   .top-system { display: none; }
 }
+@media (max-width: 720px) {
+  .camera-tools .camera-zoom { display: grid; width: 46px; height: 46px; touch-action: manipulation; }
+}
 @media (pointer: coarse) {
   .view-help-mouse { display: none; }
   .view-help-touch { display: flex; }
   .pan-toggle { display: inline-flex; min-height: 44px; }
+  .camera-tools .camera-zoom { display: grid; width: 46px; height: 46px; touch-action: manipulation; }
 }
 
 .explore-planet { touch-action: manipulation; }

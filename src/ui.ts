@@ -54,6 +54,8 @@ interface Actions {
   select: (id: string) => void
   focus: () => void
   overview: () => void
+  zoomIn: () => void
+  zoomOut: () => void
   layers: (layers: Layers) => void
   explore: (id: string) => void
   exitExplorer: () => void
@@ -243,6 +245,8 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
             <button class="planet-action planet-quality" type="button" id="planet-quality" hidden>Загрузить поверхность 4K</button>
           </div>
           <div class="camera-tools">
+            <button type="button" id="zoom-in" class="camera-zoom" aria-label="Приблизить сцену" title="Приблизить">+</button>
+            <button type="button" id="zoom-out" class="camera-zoom" aria-label="Отдалить сцену" title="Отдалить">−</button>
             <button type="button" id="overview" class="overview" title="Вернуться к общему виду (H)" aria-label="Вернуться к общему виду">${icon('frame', 19)}</button>
           </div>
           <div class="view-footer">
@@ -378,6 +382,8 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
   const z = node('coordinate-z')
   const focus = node<HTMLButtonElement>('focus')
   const overview = node<HTMLButtonElement>('overview')
+  const zoomIn = node<HTMLButtonElement>('zoom-in')
+  const zoomOut = node<HTMLButtonElement>('zoom-out')
   const playback = node<HTMLButtonElement>('simulation-toggle')
   const panToggle = node<HTMLButtonElement>('pan-toggle')
   const explore = node<HTMLButtonElement>('explore-planet')
@@ -606,6 +612,8 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
     actions.focus()
   }, { signal })
   overview.addEventListener('click', actions.overview, { signal })
+  zoomIn.addEventListener('click', actions.zoomIn, { signal })
+  zoomOut.addEventListener('click', actions.zoomOut, { signal })
   playback.addEventListener('click', actions.togglePlayback, { signal })
   panToggle.addEventListener('click', () => {
     const enabled = panToggle.getAttribute('aria-pressed') !== 'true'

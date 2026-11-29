@@ -66,6 +66,8 @@ const ui = createUI(document.querySelector('#app')!, localScenarios, entries, {
     scene.focus(simulation.bodies[selected].id)
   },
   overview: () => scene?.overview(),
+  zoomIn: () => scene?.zoomIn(),
+  zoomOut: () => scene?.zoomOut(),
   layers: layers => scene?.setLayers(layers),
   explore: id => scene?.explorePlanet(id),
   exitExplorer: () => scene?.exitExplorer(),
