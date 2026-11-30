@@ -50,14 +50,6 @@ const ui = createUI(document.querySelector('#app')!, localScenarios, entries, {
     playbackSpeed = value
     clock.rebase(performance.now())
   },
-  stepSimulation: () => {
-    if (!paused || !loaded || !scene) return
-    if (scenario.kind === 'custom') {
-      if (!simulation.stepSafely()) { stopUnstableModel(); return }
-    } else simulation.step()
-    sampleTrails()
-    updateReadings()
-  },
   resetSimulation: () => {
     if (!loaded || !scene) return
     simulation = new Simulation(scenario.objects, scenario.stepSize, undefined, scenario.softening)

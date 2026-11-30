@@ -68,7 +68,6 @@ interface Actions {
   planetCameraKey: (key: string) => boolean
   togglePlayback: () => void
   playbackSpeed: (value: number) => void
-  stepSimulation: () => void
   resetSimulation: () => void
   toggleTouchPan: (enabled: boolean) => void
   escapeExplorer: () => boolean
@@ -265,7 +264,6 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
           <div class="view-footer">
             <div class="view-actions">
               <div class="view-help view-help-mouse">${icon('mouse', 14)} <span>Вращение</span><b>·</b><span>Колесо над сценой — масштаб камеры</span><b>·</b><span>Правая кнопка — панорама</span><b>·</b><span>Ctrl+0 — сбросить масштаб страницы</span></div>
-              <div class="view-help view-help-touch"><span>Вращение</span><b>·</b><span>Два пальца — перемещение и масштаб</span></div>
               <button type="button" class="planet-action pan-toggle" id="pan-toggle" aria-pressed="false">Перемещать камеру</button>
               <div class="simulation-time">
                 <button type="button" class="planet-action simulation-toggle" id="simulation-toggle" aria-pressed="false" aria-label="Остановить движение тел">${icon('pause', 15)} Пауза</button>
@@ -273,7 +271,6 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
                   <option value="0.25">0.25×</option><option value="1" selected>1×</option>
                   <option value="2">2×</option><option value="4">4×</option>
                 </select>
-                <button type="button" class="planet-action" id="simulation-step" disabled>Один шаг</button>
                 <button type="button" class="planet-action" id="simulation-reset">Сбросить сценарий</button>
               </div>
               <button type="button" class="inspect-link" id="inspect-open" aria-controls="inspector" aria-expanded="false">${icon('info', 14)}<span id="inspect-label"></span></button>
@@ -419,7 +416,6 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
   const zoomOut = node<HTMLButtonElement>('zoom-out')
   const playback = node<HTMLButtonElement>('simulation-toggle')
   const playbackSpeed = node<HTMLSelectElement>('simulation-speed')
-  const simulationStep = node<HTMLButtonElement>('simulation-step')
   const simulationReset = node<HTMLButtonElement>('simulation-reset')
   const panToggle = node<HTMLButtonElement>('pan-toggle')
   const explore = node<HTMLButtonElement>('explore-planet')
@@ -452,6 +448,10 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
 
   const lifecycle = new AbortController()
   const { signal } = lifecycle
+  // Safari can dispatch native pinch gestures over scene overlays.
+  for (const type of ['gesturestart', 'gesturechange']) {
+    viewport.addEventListener(type, event => event.preventDefault(), { passive: false, signal })
+  }
   root.addEventListener('error', handleMediaError, { capture: true, signal })
   root.dataset.planetState = 'overview'
   root.dataset.view = 'simulation'
@@ -679,7 +679,6 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
   zoomOut.addEventListener('click', actions.zoomOut, { signal })
   playback.addEventListener('click', actions.togglePlayback, { signal })
   playbackSpeed.addEventListener('change', () => actions.playbackSpeed(Number(playbackSpeed.value)), { signal })
-  simulationStep.addEventListener('click', actions.stepSimulation, { signal })
   simulationReset.addEventListener('click', actions.resetSimulation, { signal })
   panToggle.addEventListener('click', () => {
     const enabled = panToggle.getAttribute('aria-pressed') !== 'true'
@@ -791,7 +790,6 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
     libraryError: library.error,
     setPlaybackSpeed(speed: number) { playbackSpeed.value = String(speed) },
     playback(paused: boolean) {
-      simulationStep.disabled = !paused || !atlas3D
       playback.setAttribute('aria-pressed', String(paused))
       bindAttribute(playback, 'aria-label', paused ? 'Продолжить движение тел' : 'Остановить движение тел')
       playback.innerHTML = paused ? `${icon('play', 15)} Продолжить` : `${icon('pause', 15)} Пауза`
@@ -932,7 +930,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
       explore.disabled = true
       galaxyMarker.hidden = true
       atlas3D = false
-      for (const control of [playback, playbackSpeed, simulationStep, simulationReset]) control.disabled = true
+      for (const control of [playback, playbackSpeed, simulationReset]) control.disabled = true
       if (!education.hidden) void showEducation(false)
       nearbyButton.disabled = true
       for (const { button } of atlasMarkers) button.hidden = true

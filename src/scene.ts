@@ -418,13 +418,13 @@ export class SpaceScene {
 
   zoomIn() {
     const controls = this.viewingGalaxy ? this.galaxy.controls : this.controls
-    controls.dollyIn(1.2)
+    controls.dollyIn(1 / 1.2)
     controls.update()
   }
 
   zoomOut() {
     const controls = this.viewingGalaxy ? this.galaxy.controls : this.controls
-    controls.dollyOut(1.2)
+    controls.dollyOut(1 / 1.2)
     controls.update()
   }
 

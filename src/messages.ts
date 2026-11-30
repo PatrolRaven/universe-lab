@@ -1,7 +1,6 @@
 // Stable keys shared by both interface languages.
 export const messages = {
   simulationRate: ['Темп симуляции', 'Simulation speed'],
-  simulationStep: ['Один шаг', 'Single step'],
   simulationReset: ['Сбросить сценарий', 'Reset scenario'],
   galaxy: ["Галактика", "Galaxy"],
   system: ["Система", "System"],
@@ -73,7 +72,6 @@ export const messages = {
   wheel: ["Колесо над сценой — масштаб камеры", "Scroll to zoom"],
   panMouse: ["Правая кнопка — панорама", "Right-drag to pan"],
   browserZoom: ["Ctrl+0 — сбросить масштаб страницы", "Ctrl+0 resets page zoom"],
-  touch: ["Два пальца — перемещение и масштаб", "Two fingers to pan and zoom"],
   pan: ["Перемещать камеру", "Pan camera"],
   orbitCamera: ["Вращать камеру", "Rotate camera"],
   pause: ["Пауза", "Pause"],
