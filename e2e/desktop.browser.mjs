@@ -5,6 +5,11 @@ import { canvasPoint } from './camera.mjs'
 
 test('atlas, system switching, camera and paused time controls', async ({ page }) => {
   await page.goto('/')
+  await expect(page.locator('.galaxy-solar-shortcut')).toBeHidden()
+  await page.locator('#galaxy-select').click()
+  await page.locator('#galaxy-solar [data-galaxy-launch="solar"]').click()
+  await expect(page.locator('#view-title')).toHaveText('Солнечная система')
+  await page.locator('#galaxy-back').click()
   await page.locator('#atlas-query').fill('51 Peg')
   await page.locator('#atlas-results button').first().click()
   await page.locator('#atlas-detail .focus-button').click()

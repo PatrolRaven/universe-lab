@@ -1,10 +1,36 @@
 import { expect, test } from '@playwright/test'
 import { canvasPoint } from './camera.mjs'
 
+test('the galaxy opens the Solar System in one tap on mobile', async ({ page }) => {
+  const shortcut = page.locator('.galaxy-solar-shortcut')
+  for (const [width, height] of [[320, 568], [390, 844], [430, 932], [932, 430]]) {
+    await page.setViewportSize({ width, height })
+    await page.goto('/')
+    for (const name of ['Открыть Солнечную систему в 3D', 'Open the Solar System in 3D']) {
+      await expect(shortcut).toHaveAccessibleName(name)
+      await expect(shortcut).toBeInViewport({ ratio: 1 })
+      expect((await shortcut.boundingBox()).height).toBeGreaterThanOrEqual(44)
+      await shortcut.tap({ trial: true })
+      for (const control of await page.locator('.galaxy-tools button').all()) {
+        await control.tap({ trial: true })
+      }
+      await page.locator('#locale-choice').tap()
+    }
+    for (let visit = 0; visit < 2; visit++) {
+      await shortcut.tap()
+      await expect(page.locator('#app')).toHaveAttribute('data-view', 'simulation')
+      await expect(page.locator('#view-title')).toHaveText('Солнечная система')
+      await expect(page.locator('.object-label[data-object="earth"]')).toBeVisible()
+      await page.locator('#galaxy-back').tap()
+      await expect(page.locator('#app')).toHaveAttribute('data-view', 'galaxy')
+    }
+  }
+})
+
 test('zoom buttons and a two-finger gesture change the camera without zooming the page', async ({ page, context }) => {
   await page.goto('/')
   await page.locator('#galaxy-select').tap()
-  await page.locator('[data-galaxy-launch="solar"]').tap()
+  await page.locator('#galaxy-solar [data-galaxy-launch="solar"]').tap()
   await page.locator('#simulation-toggle').tap()
   await page.locator('#overview').tap()
   await expect(page.locator('#simulation-step, .view-help-touch')).toHaveCount(0)
@@ -54,7 +80,7 @@ test('zoom buttons and a two-finger gesture change the camera without zooming th
 test('mobile scene controls fit in portrait and landscape', async ({ page }) => {
   await page.goto('/')
   await page.locator('#galaxy-select').tap()
-  await page.locator('[data-galaxy-launch="solar"]').tap()
+  await page.locator('#galaxy-solar [data-galaxy-launch="solar"]').tap()
   for (const [width, height] of [
     [320, 568], [360, 640], [365, 667], [366, 667], [375, 667], [390, 844], [412, 915],
     [430, 932], [431, 932], [490, 900], [491, 900], [540, 960], [580, 960], [600, 960],
@@ -82,7 +108,7 @@ test('mobile scene controls fit in portrait and landscape', async ({ page }) => 
 test('touch drag pans the system and preserves the selected body', async ({ page, context }) => {
   await page.goto('/')
   await page.locator('#galaxy-select').tap()
-  await page.locator('[data-galaxy-launch="solar"]').tap()
+  await page.locator('#galaxy-solar [data-galaxy-launch="solar"]').tap()
   await expect(page.locator('#app')).toHaveAttribute('data-view', 'simulation')
   await page.locator('#simulation-toggle').tap()
   await page.locator('#pan-toggle').tap()

@@ -195,11 +195,11 @@ svg { flex-shrink: 0; vertical-align: middle; }
 :is(.focus-button,.inspect-link,.planet-action):hover { color: white; border-color: #61c9e2; background: #184058; }
 .focus-button svg, .inspect-link svg { color: var(--accent); }
 .inspect-link { display: none; }
-.focus-button.explore-planet {
+.focus-button:is(.explore-planet, .galaxy-solar-shortcut) {
   color: #e4faff; border: 1px solid #46b8df;
   background: linear-gradient(126deg, #14698c, #133a62 80%); box-shadow: var(--glow);
 }
-.focus-button.explore-planet:hover { background: linear-gradient(126deg, #2188a8, #184f78); border-color: #a0eeff; }
+.focus-button:is(.explore-planet, .galaxy-solar-shortcut):hover { background: linear-gradient(126deg, #2188a8, #184f78); border-color: #a0eeff; }
 .statistics, .display { border-top: 1px solid var(--edge); padding-top: 10px; margin-top: 11px; }
 .statistics summary { cursor: pointer; min-height: 27px; }
 .properties { margin-top: 6px; }
@@ -689,6 +689,13 @@ svg { flex-shrink: 0; vertical-align: middle; }
 .galaxy-heading { position: absolute; inset: 26px auto auto 28px; text-shadow: 0 2px 14px #000; }
 .galaxy-heading h2 { font: 600 clamp(34px, 4.4vw, 66px)/.98 var(--display); letter-spacing: -.025em; }
 .galaxy-heading p { margin-top: 8px; color: var(--muted); font-size: 13px; }
+.galaxy-solar-shortcut { display: none; }
+@media (max-width: 850px), (pointer: coarse) and (orientation: landscape) and (max-height: 450px) {
+  .galaxy-solar-shortcut {
+    display: inline-flex; min-height: 44px; margin-top: 12px; padding-inline: 12px;
+    pointer-events: auto; touch-action: manipulation;
+  }
+}
 .galaxy-tools { position: absolute; inset: auto auto 46px 28px; display: flex; flex-wrap: wrap; gap: 6px; }
 .galaxy-tools button { pointer-events: auto; min-height: 44px; }
 .galaxy-key-help { position: absolute; inset: auto auto 19px 28px; color: var(--muted); font-size: 12px; text-shadow: 0 1px 5px #000; }

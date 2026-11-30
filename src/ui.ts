@@ -226,6 +226,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
             <div class="galaxy-heading">
               <h2 id="galaxy-title">Млечный Путь</h2>
               <p id="atlas-map-note">Модель Галактики • положения объектов по каталогам</p>
+              <button type="button" class="focus-button galaxy-solar-shortcut" data-galaxy-launch="solar">Открыть Солнечную систему в 3D ${icon('arrow', 13)}</button>
             </div>
             <button type="button" class="galaxy-marker" id="galaxy-marker" aria-expanded="false" aria-controls="galaxy-solar" hidden>
               <span aria-hidden="true"></span><strong>Солнечная система</strong>
@@ -391,7 +392,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
     node('atlas-markers').append(button)
     return { point, button }
   })
-  const galaxyLaunches = galaxyPanel.querySelectorAll<HTMLButtonElement>('[data-galaxy-launch]')
+  const galaxyLaunches = root.querySelectorAll<HTMLButtonElement>('[data-galaxy-launch]')
   const objectType = node('object-type')
   const objectName = node('object-name')
   const profileOverview = node('profile-overview')

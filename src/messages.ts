@@ -32,6 +32,7 @@ export const messages = {
   solarDistance: ["≈ 8,18 кпк", "≈ 8.18 kpc"],
   solarNote: ["(около 26 700 световых лет) от центра Млечного Пути. Расстояние оценено по наблюдениям.", "(about 26,700 light-years) from the centre of the Milky Way, based on astronomical observations."],
   openSystem: ["Открыть систему", "Open system"],
+  openSolarSystem3D: ["Открыть Солнечную систему в 3D", "Open the Solar System in 3D"],
   atlasObjects: ["Объекты атласа", "Atlas objects"],
   offMap: ["Модели вне карты", "Off-map models"],
   educationalModel: ["Учебная модель", "Teaching model"],
