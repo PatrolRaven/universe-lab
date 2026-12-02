@@ -1,23 +1,26 @@
 import { expect, test } from '@playwright/test'
 import { canvasPoint } from './camera.mjs'
 
-test('the galaxy opens the Solar System in one tap on mobile', async ({ page }) => {
-  const shortcut = page.locator('.galaxy-solar-shortcut')
+test('the galaxy opens a model from the mobile catalogue', async ({ page }) => {
+  const shortcut = page.locator('#galaxy-models-open')
   for (const [width, height] of [[320, 568], [390, 844], [430, 932], [932, 430]]) {
     await page.setViewportSize({ width, height })
     await page.goto('/')
-    for (const name of ['Открыть Солнечную систему в 3D', 'Open the Solar System in 3D']) {
+    for (const name of ['3D-модели', '3D models']) {
       await expect(shortcut).toHaveAccessibleName(name)
       await expect(shortcut).toBeInViewport({ ratio: 1 })
       expect((await shortcut.boundingBox()).height).toBeGreaterThanOrEqual(44)
       await shortcut.tap({ trial: true })
-      for (const control of await page.locator('.galaxy-tools button').all()) {
+      for (const control of await page.locator('.galaxy-tools button:visible').all()) {
         await control.tap({ trial: true })
       }
       await page.locator('#locale-choice').tap()
     }
     for (let visit = 0; visit < 2; visit++) {
       await shortcut.tap()
+      await page.locator('#galaxy-model-search').fill('солнечная')
+      await expect(page.locator('#galaxy-model-results button:visible')).toHaveCount(1)
+      await page.locator('#galaxy-model-results button:visible').tap()
       await expect(page.locator('#app')).toHaveAttribute('data-view', 'simulation')
       await expect(page.locator('#view-title')).toHaveText('Солнечная система')
       await expect(page.locator('.object-label[data-object="earth"]')).toBeVisible()
@@ -32,7 +35,7 @@ test('zoom buttons and a two-finger gesture change the camera without zooming th
   await page.locator('#galaxy-select').tap()
   await page.locator('#galaxy-solar [data-galaxy-launch="solar"]').tap()
   await page.locator('#simulation-toggle').tap()
-  await page.locator('#overview').tap()
+  await page.locator('#viewport').press('h')
   await expect(page.locator('#simulation-step, .view-help-touch')).toHaveCount(0)
   await expect(page.locator('.object-label[data-object="earth"]')).toBeVisible()
 
@@ -65,7 +68,7 @@ test('zoom buttons and a two-finger gesture change the camera without zooming th
   await pinch(canvasPinch, [20, 25])
   await expect.poll(separation).toBeGreaterThan(beforePinch)
   await pinch(canvasPinch, [30, 60, 100])
-  await page.locator('#overview').tap()
+  await page.locator('#viewport').press('h')
   await expect.poll(separation).toBeCloseTo(initial, 0)
 
   const button = await page.locator('#zoom-out').boundingBox()
@@ -93,7 +96,7 @@ test('mobile scene controls fit in portrait and landscape', async ({ page }) => 
       const scene = viewport.getBoundingClientRect()
       return {
         overflow: document.documentElement.scrollWidth > innerWidth,
-        clipped: ['zoom-in', 'zoom-out', 'overview', 'simulation-toggle', 'simulation-speed', 'simulation-reset']
+        clipped: ['zoom-in', 'zoom-out', 'simulation-toggle', 'simulation-speed', 'simulation-reset']
           .filter(id => {
             const bounds = document.getElementById(id).getBoundingClientRect()
             return bounds.width === 0 || bounds.left < scene.left || bounds.right > scene.right
@@ -124,7 +127,7 @@ test('touch drag pans the system and preserves the selected body', async ({ page
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await expect.poll(() => earth.getAttribute('style')).not.toBe(before)
   await expect(page.locator('[data-body="earth"]')).toHaveAttribute('aria-pressed', 'true')
-  await page.locator('#overview').tap()
+  await page.locator('#viewport').press('h')
   await page.locator('#nav-education').tap()
   await page.locator('[data-lesson="radial"]').tap()
   await expect(page.locator('.edu-figure')).toBeVisible()

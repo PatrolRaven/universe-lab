@@ -11,7 +11,7 @@ function setupGalaxy() {
     getRootNode: () => document,
     clientHeight: 800,
   }) as unknown as HTMLCanvasElement
-  const marker = { hidden: true, style: { left: '', top: '' }, classList: { toggle: vi.fn() } }
+  const marker = { hidden: true, dataset: {}, style: { left: '', top: '' }, classList: { add: vi.fn(), remove: vi.fn() } }
   const galaxy = new Galaxy(canvas, marker as unknown as HTMLButtonElement, true)
   const render = vi.fn(() => galaxy.camera.updateMatrixWorld())
   const renderer = { render } as unknown as WebGLRenderer

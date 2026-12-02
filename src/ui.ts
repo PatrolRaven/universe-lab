@@ -74,6 +74,7 @@ interface Actions {
   navigate: (view: LabView) => void
   enterSystem: (id: string) => void
   galaxyOverview: () => void
+  galaxyPan: (enabled: boolean) => void
   atlas: (ids: readonly string[], selected: string, nearby: boolean, focus?: AtlasMapPoint) => void
   locateSun: () => void
   galaxyKey: (key: string, shift: boolean) => boolean
@@ -116,7 +117,7 @@ const scientific = (value: number) => scientificFormat.format(value).replace('E'
 const magnitude = (v: number[]) => Math.hypot(v[0], v[1], v[2])
 const coordinate = (value: number) => precise.format(Math.abs(value) < 0.0005 ? 0 : value)
 
-export function createUI(root: HTMLElement, scenarios: Scenario[], entries: CatalogEntry[], actions: Actions) {
+export function createUI(root: HTMLElement, scenarios: Scenario[], entries: CatalogEntry[], actions: Actions, modelScenarios = scenarios) {
   registerCatalogueNames(entries)
   const scenarioIcons: Record<string, Icon> = { solar: 'sun', binary: 'binary', sandbox: 'sandbox' }
   const satelliteSystems = scenarios.filter(scenario => scenario.kind === 'satellites')
@@ -150,6 +151,18 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
       </header>
 
       <main class="workspace" id="workspace" aria-label="Орбитальная симуляция">
+        <dialog class="galaxy-models-dialog" id="galaxy-models-dialog" aria-labelledby="galaxy-models-title">
+          <div class="galaxy-models-header">
+            <h2 id="galaxy-models-title">3D-модели</h2>
+            <form method="dialog"><button class="planet-action">Закрыть</button></form>
+          </div>
+          <div class="atlas-controls">
+            <label for="galaxy-model-search">Найти 3D-модель</label>
+            <input id="galaxy-model-search" type="search">
+          </div>
+          <div class="scenario-list galaxy-model-results" id="galaxy-model-results"></div>
+          <p id="galaxy-model-empty" role="status" hidden>Модели не найдены</p>
+        </dialog>
         <aside class="galaxy-panel" id="galaxy-panel" aria-label="Объекты и модели" hidden>
           <section aria-labelledby="galaxy-targets">
             <h2 id="galaxy-targets">Звёздный атлас</h2>
@@ -226,16 +239,26 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
             <div class="galaxy-heading">
               <h2 id="galaxy-title">Млечный Путь</h2>
               <p id="atlas-map-note">Модель Галактики • положения объектов по каталогам</p>
-              <button type="button" class="focus-button galaxy-solar-shortcut" data-galaxy-launch="solar">Открыть Солнечную систему в 3D ${icon('arrow', 13)}</button>
+              <p>Метка с числом объединяет несколько объектов. Нажмите на неё, чтобы открыть список.</p>
+              <button type="button" class="focus-button galaxy-models-open" id="galaxy-models-open" aria-haspopup="dialog">3D-модели</button>
+              <button type="button" class="planet-action galaxy-atlas-open" id="galaxy-atlas-open">Звёздный атлас</button>
             </div>
             <button type="button" class="galaxy-marker" id="galaxy-marker" aria-expanded="false" aria-controls="galaxy-solar" hidden>
               <span aria-hidden="true"></span><strong>Солнечная система</strong>
             </button>
             <div id="atlas-markers"></div>
+            <div class="camera-tools galaxy-zoom">
+              <button type="button" id="galaxy-zoom-in" aria-label="Приблизить">+</button>
+              <button type="button" id="galaxy-zoom-out" aria-label="Отдалить">−</button>
+            </div>
             <div class="galaxy-tools" aria-label="Камера галактики">
-              <button class="planet-action" id="galaxy-overview" type="button">${icon('frame', 17)} Общий вид</button>
+              <button class="planet-action" id="galaxy-pan" type="button" aria-pressed="false">Перемещать карту</button>
               <button class="planet-action" id="galaxy-locate" type="button">${icon('focus', 17)} Найти Солнечную систему</button>
               <button class="planet-action" id="atlas-nearby" type="button" aria-pressed="false">Окрестности Солнца</button>
+            </div>
+            <div id="map-details" class="map-details" hidden>
+              <button type="button" class="planet-action" id="map-details-close">Закрыть сведения</button>
+              <div class="map-group-results" id="map-group-results" hidden></div>
             </div>
             <p id="galaxy-key-help" class="galaxy-key-help">Стрелки — вращение · Shift + стрелки — панорама · + / − — масштаб</p>
           </div>
@@ -260,11 +283,10 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
           <div class="camera-tools">
             <button type="button" id="zoom-in" class="camera-zoom" aria-label="Приблизить сцену" title="Приблизить">+</button>
             <button type="button" id="zoom-out" class="camera-zoom" aria-label="Отдалить сцену" title="Отдалить">−</button>
-            <button type="button" id="overview" class="overview" title="Вернуться к общему виду (H)" aria-label="Вернуться к общему виду">${icon('frame', 19)}</button>
           </div>
           <div class="view-footer">
             <div class="view-actions">
-              <div class="view-help view-help-mouse">${icon('mouse', 14)} <span>Вращение</span><b>·</b><span>Колесо над сценой — масштаб камеры</span><b>·</b><span>Правая кнопка — панорама</span><b>·</b><span>Ctrl+0 — сбросить масштаб страницы</span></div>
+              <div class="view-help view-help-mouse"><span>ЛКМ — вращение</span><span>ПКМ — перемещение</span><span>Двойной щелчок по планете — глобус</span></div>
               <button type="button" class="planet-action pan-toggle" id="pan-toggle" aria-pressed="false">Перемещать камеру</button>
               <div class="simulation-time">
                 <button type="button" class="planet-action simulation-toggle" id="simulation-toggle" aria-pressed="false" aria-label="Остановить движение тел">${icon('pause', 15)} Пауза</button>
@@ -373,7 +395,17 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
   const galaxySelect = node<HTMLButtonElement>('galaxy-select')
   const galaxyMarker = node<HTMLButtonElement>('galaxy-marker')
   const galaxySolar = node('galaxy-solar')
-  const galaxyOverview = node<HTMLButtonElement>('galaxy-overview')
+  const galaxyPan = node<HTMLButtonElement>('galaxy-pan')
+  const galaxyZoomIn = node<HTMLButtonElement>('galaxy-zoom-in')
+  const galaxyZoomOut = node<HTMLButtonElement>('galaxy-zoom-out')
+  const modelsOpen = node<HTMLButtonElement>('galaxy-models-open')
+  const modelsDialog = node<HTMLDialogElement>('galaxy-models-dialog')
+  const modelSearch = node<HTMLInputElement>('galaxy-model-search')
+  const modelResults = node('galaxy-model-results')
+  const modelEmpty = node('galaxy-model-empty')
+  const mapDetails = node('map-details')
+  const mapDetailsClose = node('map-details-close')
+  const mapGroupResults = node('map-group-results')
   const galaxyLocate = node<HTMLButtonElement>('galaxy-locate')
   const atlasQuery = node<HTMLInputElement>('atlas-query')
   const atlasKind = node<HTMLSelectElement>('atlas-kind')
@@ -412,7 +444,6 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
   const y = node('coordinate-y')
   const z = node('coordinate-z')
   const focus = node<HTMLButtonElement>('focus')
-  const overview = node<HTMLButtonElement>('overview')
   const zoomIn = node<HTMLButtonElement>('zoom-in')
   const zoomOut = node<HTMLButtonElement>('zoom-out')
   const playback = node<HTMLButtonElement>('simulation-toggle')
@@ -487,6 +518,53 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
   let nearby = false
   let atlas3D = true
 
+  for (const scenario of modelScenarios) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'scenario'
+    bindText(button, scenario.name)
+    button.onclick = () => {
+      modelsDialog.close()
+      actions.enterSystem(scenario.id)
+    }
+    modelResults.append(button)
+  }
+  function filterModels() {
+    const query = modelSearch.value.trim().toLowerCase()
+    let found = false
+    for (const [index, button] of Array.from(modelResults.querySelectorAll('button')).entries()) {
+      const name = modelScenarios[index].name
+      const matches = [name, translate(name), modelScenarios[index].id].some(value => value.toLowerCase().includes(query))
+      button.hidden = !matches
+      found ||= matches
+    }
+    modelEmpty.hidden = found
+  }
+  modelsOpen.addEventListener('click', () => {
+    filterModels()
+    modelsDialog.showModal()
+  }, { signal })
+  modelSearch.addEventListener('input', filterModels, { signal })
+  localeChanges.addEventListener('change', filterModels, { signal })
+  node('galaxy-atlas-open').addEventListener('click', () => {
+    atlasQuery.focus({ preventScroll: true })
+    atlasQuery.scrollIntoView({
+      block: 'nearest',
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    })
+  }, { signal })
+
+  function placeDetails(card: HTMLElement, onMap: boolean) {
+    mapGroupResults.hidden = true
+    if (onMap) mapDetails.append(card)
+    else atlasResults.before(card)
+    mapDetails.hidden = !onMap
+  }
+  mapDetailsClose.addEventListener('click', () => {
+    mapDetails.hidden = true
+    viewport.focus({ preventScroll: true })
+  }, { signal })
+
   function updateAtlas(focus?: AtlasMapPoint) {
     const matches = new Set(filterCatalog(atlasEntries, atlasQuery.value, atlasKind.value).map(entry => entry.id))
     const points = atlasMap.filter(point => matches.has(point.id) && (!nearby || Math.hypot(...point.local) <= nearbyRadius))
@@ -498,6 +576,8 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
       atlasSelection = ''
       atlasDetail.hidden = true
     }
+    if (mapGroupResults.hidden && (atlasDetail.hidden || !mapDetails.contains(atlasDetail)) &&
+      (galaxySolar.hidden || !mapDetails.contains(galaxySolar))) mapDetails.hidden = true
     const count = points.length + Number(showSun)
     bindText(node('atlas-count'), () => count ? t('results', { count }) : t('atlasNone'))
     atlasResults.replaceChildren(...points.map(point => {
@@ -522,6 +602,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
   function selectAtlas(point: AtlasMapPoint, focus: boolean) {
     const entry = entriesById.get(point.id)
     if (!entry) return
+    placeDetails(atlasDetail, !focus)
     atlasSelection = point.id
     galaxySolar.hidden = true
     for (const button of [galaxySelect, galaxyMarker]) button.setAttribute('aria-expanded', 'false')
@@ -548,7 +629,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
       const system = document.createElement('button')
       system.type = 'button'
       system.className = 'focus-button'
-      bindText(system, 'Открыть модель')
+      bindText(system, 'Открыть 3D-модель')
       system.disabled = !atlas3D
       system.onclick = () => {
         if (entry.scene && point.hostId) actions.openCatalogEntry(entry, 'show')
@@ -559,31 +640,54 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
     atlasDetail.hidden = false
     updateAtlas(focus ? point : undefined)
     article.focus({ preventScroll: true })
-    if (matchMedia('(max-width: 850px)').matches) atlasDetail.scrollIntoView({ block: 'nearest' })
   }
 
-  atlasQuery.addEventListener('input', () => updateAtlas(), { signal })
-  atlasKind.addEventListener('change', () => updateAtlas(), { signal })
-  nearbyButton.addEventListener('click', () => { nearby = !nearby; updateAtlas() }, { signal })
-  for (const { point, button } of atlasMarkers) button.addEventListener('click', () => selectAtlas(point, false), { signal })
+  const refreshAtlas = () => {
+    mapGroupResults.hidden = true
+    updateAtlas()
+  }
+  atlasQuery.addEventListener('input', refreshAtlas, { signal })
+  atlasKind.addEventListener('change', refreshAtlas, { signal })
+  nearbyButton.addEventListener('click', () => { nearby = !nearby; refreshAtlas() }, { signal })
+  function selectMarker(button: HTMLButtonElement, select: () => void) {
+    const ids = button.dataset.groupIds?.split(' ')
+    if (!ids) { select(); return }
+    atlasDetail.hidden = galaxySolar.hidden = true
+    mapGroupResults.replaceChildren(...ids.map(id => {
+      const point = atlasMap.find(item => item.id === id)
+      const row = document.createElement('button')
+      row.type = 'button'
+      row.className = 'planet-action'
+      bindText(row, point?.name ?? 'Солнечная система')
+      row.onclick = () => id === 'solar' ? selectSun(true) : point && selectAtlas(point, false)
+      return row
+    }))
+    mapDetails.hidden = mapGroupResults.hidden = false
+    mapGroupResults.querySelector('button')?.focus({ preventScroll: true })
+  }
+  for (const { point, button } of atlasMarkers) {
+    button.addEventListener('click', () => selectMarker(button, () => selectAtlas(point, false)), { signal })
+  }
   updateAtlas()
   function selectSun(fromMap = false) {
+    placeDetails(galaxySolar, fromMap)
     atlasSelection = ''
     atlasDetail.hidden = true
     galaxySolar.hidden = false
     for (const button of [galaxySelect, galaxyMarker]) button.setAttribute('aria-expanded', 'true')
     updateAtlas()
-    if (fromMap && matchMedia('(max-width: 850px)').matches) {
-      galaxySelect.focus()
-      galaxySelect.scrollIntoView({ block: 'nearest' })
-    }
   }
-  galaxyMarker.addEventListener('click', () => selectSun(true), { signal })
+  galaxyMarker.addEventListener('click', () => selectMarker(galaxyMarker, () => selectSun(true)), { signal })
   galaxySelect.addEventListener('click', () => selectSun(), { signal })
   for (const button of galaxyLaunches) {
     button.addEventListener('click', () => actions.enterSystem(button.dataset.galaxyLaunch!), { signal })
   }
-  galaxyOverview.addEventListener('click', actions.galaxyOverview, { signal })
+  galaxyPan.addEventListener('click', () => {
+    const enabled = galaxyPan.getAttribute('aria-pressed') !== 'true'
+    galaxyPan.setAttribute('aria-pressed', String(enabled))
+    bindText(galaxyPan, enabled ? 'Вращать карту' : 'Перемещать карту')
+    actions.galaxyPan(enabled)
+  }, { signal })
   galaxyLocate.addEventListener('click', () => {
     atlasQuery.value = ''
     atlasKind.value = 'all'
@@ -675,9 +779,10 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
     if (compact.matches) showInspector(false)
     actions.focus()
   }, { signal })
-  overview.addEventListener('click', actions.overview, { signal })
   zoomIn.addEventListener('click', actions.zoomIn, { signal })
   zoomOut.addEventListener('click', actions.zoomOut, { signal })
+  galaxyZoomIn.addEventListener('click', actions.zoomIn, { signal })
+  galaxyZoomOut.addEventListener('click', actions.zoomOut, { signal })
   playback.addEventListener('click', actions.togglePlayback, { signal })
   playbackSpeed.addEventListener('change', () => actions.playbackSpeed(Number(playbackSpeed.value)), { signal })
   simulationReset.addEventListener('click', actions.resetSimulation, { signal })
@@ -736,6 +841,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
       nav.hidden = false
       root.dataset.view = view
       const galaxyOpen = view === 'galaxy'
+      if (!galaxyOpen) mapDetails.hidden = true
       const toolOpen = view === 'models' || view === 'compare' || view === 'education'
       education.hidden = view !== 'education'
       if (!education.hidden) void showEducation(Boolean(focusTarget))
@@ -927,7 +1033,6 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
       bindText(error.querySelector('p')!, message)
       error.hidden = false
       focus.disabled = true
-      overview.disabled = true
       explore.disabled = true
       galaxyMarker.hidden = true
       atlas3D = false
@@ -935,7 +1040,7 @@ export function createUI(root: HTMLElement, scenarios: Scenario[], entries: Cata
       if (!education.hidden) void showEducation(false)
       nearbyButton.disabled = true
       for (const { button } of atlasMarkers) button.hidden = true
-      for (const button of [galaxyOverview, galaxyLocate, ...galaxyLaunches]) button.disabled = true
+      for (const button of [galaxyPan, galaxyZoomIn, galaxyZoomOut, modelsOpen, galaxyLocate, ...galaxyLaunches]) button.disabled = true
       library.error(message)
       for (const input of layerInputs) input.disabled = true
     },

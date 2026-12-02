@@ -5,7 +5,7 @@ import { canvasPoint } from './camera.mjs'
 
 test('atlas, system switching, camera and paused time controls', async ({ page }) => {
   await page.goto('/')
-  await expect(page.locator('.galaxy-solar-shortcut')).toBeHidden()
+  await expect(page.locator('#galaxy-models-open')).toBeVisible()
   await page.locator('#galaxy-select').click()
   await page.locator('#galaxy-solar [data-galaxy-launch="solar"]').click()
   await expect(page.locator('#view-title')).toHaveText('Солнечная система')
@@ -38,7 +38,7 @@ test('atlas, system switching, camera and paused time controls', async ({ page }
   await page.mouse.move(point.x, point.y)
   await page.mouse.wheel(0, -180)
   await expect.poll(() => planet.getAttribute('style')).not.toBe(start)
-  await page.locator('#overview').click()
+  await page.locator('#viewport').press('h')
   await page.locator('[data-scenario="binary"]').click()
   await expect(page.locator('#view-title')).toHaveText('Двойная звезда')
   await page.locator('#galaxy-back').click()

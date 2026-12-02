@@ -170,6 +170,12 @@ export class SpaceScene {
     }, { signal })
     let pickPointer: number | undefined
     const activePointers = new Set<number>()
+    const bodyAt = (event: MouseEvent) => {
+      const rect = canvas.getBoundingClientRect()
+      this.pointer.set((event.clientX - rect.left) / rect.width * 2 - 1, 1 - (event.clientY - rect.top) / rect.height * 2)
+      this.raycaster.setFromCamera(this.pointer, this.camera)
+      return this.raycaster.intersectObjects(this.meshes, false)[0]?.object.name
+    }
     canvas.addEventListener('pointerdown', event => {
       activePointers.add(event.pointerId)
       pickPointer = activePointers.size === 1 && event.button === 0 ? event.pointerId : undefined
@@ -190,15 +196,18 @@ export class SpaceScene {
       const pick = event.pointerId === pickPointer && this.down.distanceTo(this.pointer.set(event.clientX, event.clientY)) <= 5
       clearPointer(event)
       if (!pick || this.planetSession || this.viewingGalaxy) return
-      const rect = canvas.getBoundingClientRect()
-      this.pointer.set((event.clientX - rect.left) / rect.width * 2 - 1, 1 - (event.clientY - rect.top) / rect.height * 2)
-      this.raycaster.setFromCamera(this.pointer, this.camera)
-      const hit = this.raycaster.intersectObjects(this.meshes, false)[0]
-      if (hit) onSelect(hit.object.name)
+      const id = bodyAt(event)
+      if (id) onSelect(id)
     }, { signal })
     labels.addEventListener('click', event => {
       const button = (event.target as Element).closest<HTMLButtonElement>('button[data-object]')
       if (button?.dataset.object) onSelect(button.dataset.object)
+    }, { signal })
+    viewport.addEventListener('dblclick', event => {
+      if (this.viewingGalaxy || this.planetSession || !matchMedia('(any-pointer: fine)').matches) return
+      const target = event.target as Element
+      const id = target === canvas ? bodyAt(event) : target.closest<HTMLButtonElement>('.object-label')?.dataset.object
+      if (id) this.explorePlanet(id)
     }, { signal })
     canvas.addEventListener('webglcontextlost', event => {
       event.preventDefault()
@@ -742,6 +751,7 @@ export class SpaceScene {
   }
 
   galaxyOverview() { this.galaxy.overview() }
+  setGalaxyPan(enabled: boolean) { this.galaxy.setPan(enabled) }
   locateSun() { this.galaxy.locateSun() }
   setAtlas(ids: readonly string[], selected: string, nearby: boolean, focus?: AtlasMapPoint) {
     this.galaxy.setAtlas(ids, selected, nearby, focus)

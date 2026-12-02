@@ -3,10 +3,10 @@ import { readFile } from 'node:fs/promises'
 
 const fixture = name => readFile(new URL('./fixtures/' + name, import.meta.url), 'utf8')
 
-test('the mobile Solar System shortcut is disabled without WebGL', async ({ page }) => {
+test('the model catalogue is disabled without WebGL', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
-  const shortcut = page.locator('.galaxy-solar-shortcut')
+  const shortcut = page.locator('#galaxy-models-open')
   await expect(shortcut).toBeVisible()
   await expect(shortcut).toBeDisabled()
   await expect(page.locator('#scene-error')).toContainText('3D-сцена недоступна')

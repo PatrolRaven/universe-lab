@@ -75,6 +75,7 @@ const ui = createUI(document.querySelector('#app')!, localScenarios, entries, {
     openScenario(next)
   },
   galaxyOverview: () => scene?.galaxyOverview(),
+  galaxyPan: enabled => scene?.setGalaxyPan(enabled),
   atlas: (ids, selected, nearby, focus) => scene?.setAtlas(ids, selected, nearby, focus),
   locateSun: () => scene?.locateSun(),
   galaxyKey: (key, shift) => scene?.galaxyKey(key, shift) ?? false,
@@ -117,7 +118,7 @@ const ui = createUI(document.querySelector('#app')!, localScenarios, entries, {
     else scene?.exitExplorer()
     return true
   },
-})
+}, availableScenarios)
 
 function navigate(next: typeof view, focusTarget: 'navigation' | 'restore' | 'scene' = 'navigation') {
   if (explorerState !== 'overview') return

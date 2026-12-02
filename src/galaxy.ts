@@ -115,6 +115,8 @@ export class Galaxy {
   private readonly nearbyGuide = neighborhoodRings()
   private visibleIds = new Set<string>()
   private selectedId = ''
+  private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+  private flight?: { start: number; from: THREE.Vector3; target: THREE.Vector3; distance: number; offset: THREE.Vector3 }
 
   constructor(canvas: HTMLCanvasElement, private readonly marker: HTMLButtonElement, compact: boolean,
     private readonly atlasMarkers: readonly { point: AtlasMapPoint; button: HTMLButtonElement }[] = []) {
@@ -128,6 +130,7 @@ export class Galaxy {
     controls.minDistance = 2.6
     controls.maxDistance = 160
     controls.zoomSpeed = 0.85
+    controls.addEventListener('start', () => { this.flight = undefined })
     controls.addEventListener('change', () => { this.dirty = true })
 
     const random = randomSequence()
@@ -209,7 +212,10 @@ export class Galaxy {
   }
 
   setActive(active: boolean) {
-    if (!active && this.controls.enabled) this.stopMotion()
+    if (!active && this.controls.enabled) {
+      this.flight = undefined
+      this.stopMotion()
+    }
     this.controls.enabled = active
   }
 
@@ -224,6 +230,7 @@ export class Galaxy {
   }
 
   overview() {
+    this.flight = undefined
     this.stopMotion()
     galaxyOverview(this.camera, this.controls)
     if (this.nearby) this.camera.position.multiplyScalar(nearbyRadius / radius)
@@ -231,11 +238,25 @@ export class Galaxy {
   }
 
   locateSun() {
+    this.flyTo(this.nearby ? new THREE.Vector3() : sun, 19)
+  }
+
+  setPan(enabled: boolean) {
+    this.controls.touches.ONE = enabled ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE
+    this.controls.mouseButtons.LEFT = enabled ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE
+  }
+
+  private flyTo(target: THREE.Vector3, distance: number) {
     this.stopMotion()
-    const center = this.nearby ? new THREE.Vector3() : sun
-    this.camera.position.sub(this.controls.target).setLength(19).add(center)
-    this.controls.target.copy(center)
-    this.controls.update()
+    const offset = this.camera.position.clone().sub(this.controls.target)
+    if (this.reducedMotion.matches) {
+      this.flight = undefined
+      this.camera.position.copy(offset.setLength(distance)).add(target)
+      this.controls.target.copy(target)
+      this.controls.update()
+      return
+    }
+    this.flight = { start: performance.now(), from: this.controls.target.clone(), target, distance, offset }
   }
 
   setAtlas(ids: readonly string[], selected: string, nearby: boolean, focus?: AtlasMapPoint) {
@@ -248,16 +269,14 @@ export class Galaxy {
       this.overview()
     }
     if (focus) {
-      this.stopMotion()
       const target = new THREE.Vector3(...(nearby ? focus.local : focus.galactic))
-      this.camera.position.sub(this.controls.target).setLength(nearby ? 12 : 11).add(target)
-      this.controls.target.copy(target)
-      this.controls.update()
+      this.flyTo(target, nearby ? 12 : 11)
     }
     this.dirty = true
   }
 
   key(key: string, shift: boolean) {
+    this.flight = undefined
     if (!shift) return applyPlanetCameraKey(this.controls, key)
     switch (key) {
       case 'ArrowLeft': this.controls.pan(36, 0); break
@@ -270,46 +289,61 @@ export class Galaxy {
   }
 
   render(renderer: THREE.WebGLRenderer, width: number, height: number) {
+    if (this.flight) {
+      const { start, from, target, distance, offset } = this.flight
+      const progress = this.reducedMotion.matches ? 1 : Math.min(1, (performance.now() - start) / 340)
+      const ease = 1 - (1 - progress) ** 3
+      this.controls.target.lerpVectors(from, target, ease)
+      this.camera.position.copy(offset).setLength(THREE.MathUtils.lerp(offset.length(), distance, ease)).add(this.controls.target)
+      if (progress === 1) this.flight = undefined
+    }
     this.controls.update()
     if (!this.dirty) return
     this.dirty = false
     renderer.render(this.scene, this.camera)
-    const used: [number, number][] = []
-    const hosts = new Set<string>()
+    const used: { x: number; y: number; button: HTMLButtonElement; ids: string[] }[] = []
     const selected = this.atlasMarkers.find(item => item.point.id === this.selectedId)
     const markers = selected ? this.atlasMarkers.filter(item => item !== selected) : this.atlasMarkers
     if (selected && this.visibleIds.has(selected.point.id)) {
-      const host = selected.point.hostId ?? selected.point.id
-      this.placeMarker(selected.button, this.nearby ? selected.point.local : selected.point.galactic, width, height, used, true)
-      if (!selected.button.hidden) hosts.add(host)
+      this.placeMarker(selected.point.id, selected.button, this.nearby ? selected.point.local : selected.point.galactic, width, height, used)
     }
     if (this.atlasMarkers.length) this.marker.hidden = !this.visibleIds.has('solar')
     if (!this.marker.hidden || !this.atlasMarkers.length) {
-      this.placeMarker(this.marker, this.nearby ? [0, 0, 0] : galaxyDestinations[0].position, width, height, used)
+      this.placeMarker('solar', this.marker, this.nearby ? [0, 0, 0] : galaxyDestinations[0].position, width, height, used)
     }
     for (const { point, button } of markers) {
-      const host = point.hostId ?? point.id
-      if (!this.visibleIds.has(point.id) || hosts.has(host)) {
+      if (!this.visibleIds.has(point.id)) {
         button.hidden = true
         continue
       }
-      this.placeMarker(button, this.nearby ? point.local : point.galactic, width, height, used, point.id === this.selectedId)
-      if (!button.hidden) hosts.add(host)
+      this.placeMarker(point.id, button, this.nearby ? point.local : point.galactic, width, height, used)
+    }
+    for (const { button, ids } of used) {
+      if (ids.length > 1) {
+        button.dataset.groupCount = String(ids.length)
+        button.dataset.groupIds = ids.join(' ')
+      } else {
+        delete button.dataset.groupCount
+        delete button.dataset.groupIds
+      }
     }
   }
 
-  private placeMarker(button: HTMLButtonElement, position: readonly [number, number, number],
-    width: number, height: number, used: [number, number][], selected = false) {
+  private placeMarker(id: string, button: HTMLButtonElement, position: readonly [number, number, number],
+    width: number, height: number, used: { x: number; y: number; button: HTMLButtonElement; ids: string[] }[]) {
     const point = this.projected.set(...position).project(this.camera)
     const x = (point.x + 1) * width / 2
     const y = (1 - point.y) * height / 2
-    button.hidden = point.z < -1 || point.z > 1 || x < 22 || x > width - 22 || y < 22 || y > height - 22 ||
-      (!selected && used.some(([px, py]) => Math.hypot(px - x, py - y) < 34))
+    const outside = point.z < -1 || point.z > 1 || x < 22 || x > width - 22 || y < 22 || y > height - 22
+    const group = outside ? undefined : used.find(marker => Math.hypot(marker.x - x, marker.y - y) < 44)
+    button.hidden = outside || Boolean(group)
+    if (group) group.ids.push(id)
     if (button.hidden) return
-    used.push([x, y])
+    used.push({ x, y, button, ids: [id] })
     button.style.left = x + 'px'
     button.style.top = y + 'px'
-    button.classList.toggle('marker-left', x > width / 2)
+    if (x < width * .43) button.classList.remove('marker-left')
+    if (x > width * .57) button.classList.add('marker-left')
   }
 
   dispose() {

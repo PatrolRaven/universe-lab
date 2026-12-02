@@ -56,7 +56,9 @@ export function addSky(scene: THREE.Scene, onReady: () => void) {
       varying vec2 sampleUv;
       void main() {
         sampleUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+        // Keep the background centered on the viewer and inside the far clip plane.
+        vec4 clip = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.);
+        gl_Position = clip.xyww;
       }`,
     fragmentShader: /* glsl */ `
       uniform float effects, ready;
@@ -80,6 +82,7 @@ export function addSky(scene: THREE.Scene, onReady: () => void) {
   }))
   sky.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(center, north, east))
   sky.renderOrder = -3
+  sky.frustumCulled = false
   scene.add(sky)
 
   const count = 5900
